@@ -1,0 +1,22 @@
+{
+  "name": "opraah_sponsor_dashboard_react",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Opraah sponsor research dashboard (top 50 creators), React version of insta_scraper/sponsor_dashboard.",
+  "scripts": {
+    "sync-data": "node scripts/sync-data.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.11",
+    "vite-plugin-singlefile": "2.0.3"
+  }
+}
