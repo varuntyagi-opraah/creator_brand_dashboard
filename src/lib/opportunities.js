@@ -1,4 +1,5 @@
 import portfolio from '../data/portfolio.json';
+import { brandKey, classifyBrand } from './brand-categories.js';
 import { recommendCreators } from './creator-recommendations.js';
 
 const normalized = name => name.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
@@ -26,15 +27,13 @@ function mediaKey(post) {
   return match ? post.platform + '/' + match[1] : post.url;
 }
 
-const brandKey = name => normalized(name).replace(/[^\p{L}\p{N}]/gu, '');
-
 export function indexPromotions(posts, brands, rosterEvidence = []) {
   const catalog = new Map();
   const brandNames = new Map();
   for (const original of brands) {
     const key = original.platform + '/' + normalized(original.name);
     const category = reviewedCategories.get(key);
-    catalog.set(key, category ? { ...original, category, sector: category } : original);
+    catalog.set(key, classifyBrand(category ? { ...original, category, sector: category } : original));
     const alias = brandKey(original.name);
     const names = brandNames.get(alias) || new Set();
     names.add(normalized(original.name));
@@ -65,11 +64,9 @@ export function indexPromotions(posts, brands, rosterEvidence = []) {
     const key = brandKey(proof.brand);
     const names = brandNames.get(key);
     const id = names?.size === 1 ? names.values().next().value : normalized(proof.brand);
-    const metadata = portfolio.brandMetadata?.[key] || {};
-    const brand = catalog.get(proof.platform + '/' + id) || {
-      name: proof.brand, category: metadata.category || '',
-      sector: metadata.sector || metadata.knowledgeSector || proof.sector,
-    };
+    const brand = catalog.get(proof.platform + '/' + id) || classifyBrand({
+      name: proof.brand, sector: proof.sector,
+    });
     add(id, brand, {
       ...proof, brand: brand.name, grade: 'A', ranked: true, identity: 'Verified',
       tier: 'disclosed collaboration', metric: null, comments: null, detail: '', reason: '',
@@ -99,6 +96,7 @@ export function groupPromotions(promotions, start, end, platform) {
     item.urls.add(post.url);
     item.posts.push(post);
     if (!item.sector) item.sector = brand.sector;
+    if (!item.category) item.category = brand.category;
   }
   const results = Array.from(grouped.values(), item => ({
     ...item, accounts: item.creators.size, count: item.urls.size,

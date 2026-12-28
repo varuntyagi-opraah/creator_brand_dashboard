@@ -1,6 +1,6 @@
 import portfolio from '../data/portfolio.json';
 
-const brandKey = name => name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+import { brandKey, reviewedProducts } from './brand-categories.js';
 const labelKey = label => label.trim().toLowerCase().replace(/[’‘]/g, "'");
 const define = (name, group, aliases, niches, tags, broad = false) =>
   ({ name, group, aliases: [name, ...aliases], niches, tags, broad });
@@ -52,25 +52,6 @@ const topics = [
 
 const byLabel = new Map(topics.flatMap(topic => topic.aliases.map(alias => [labelKey(alias), topic])));
 
-// Corrections supported by the existing creator dossiers and research categories.
-// The knowledge graph sometimes groups automotive, skincare, and unrelated
-// products under broad or incorrect industries.
-const reviewedCategories = {
-  playstation: 'Gaming', sonyplaystation: 'Gaming', cosmicbyte: 'Gaming',
-  castrol: 'Automotive', tataaeris: 'Automotive', tatanexon: 'Automotive',
-  ather: 'Automotive', hyundai: 'Automotive', heromotocorp: 'Automotive',
-  pintola: 'Food & beverage', supply6fibre: 'Health & supplements',
-  vim: 'Home & cleaning', ledvance: 'Home appliances',
-  arata: 'Haircare', furr: 'Haircare', ikonic: 'Haircare', tresemme: 'Haircare',
-  hyphen: 'Skincare', lumio: 'Consumer electronics', helios: 'Footwear & bags', titan: 'Jewellery & watches',
-  decathlon: 'Sport & fitness equipment',
-  gharsoaps: 'Body care & soap', dove: 'Body care & soap', pears: 'Body care & soap',
-  lux: 'Body care & soap', thebodyshopindia: 'Body care & soap',
-  closeup: 'Oral care', colgate: 'Oral care', sensodyne: 'Oral care',
-  whisper: 'Feminine hygiene', vwash: 'Feminine hygiene',
-  bombayshavingcompany: "Men's grooming", gillette: "Men's grooming",
-  themancompany: "Men's grooming", urbangabru: "Men's grooming",
-};
 function specificTopics(values) {
   const unique = [...new Set(values)];
   return unique.filter(topic => !topic.broad || !unique.some(other => other.group === topic.group && !other.broad));
@@ -84,7 +65,7 @@ function topicsForLabel(label = '') {
 function brandTopics(name, sector = '', category = '') {
   const key = brandKey(name);
   const metadata = portfolio.brandMetadata?.[key] || {};
-  const corrected = reviewedCategories[key];
+  const corrected = reviewedProducts[key];
   if (corrected) return topicsForLabel(corrected);
   const productLabel = category || metadata.category;
   const product = topicsForLabel(productLabel);

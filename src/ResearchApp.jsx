@@ -1,3 +1,4 @@
+import { classifyBrand } from './lib/brand-categories.js';
 import { Opportunities, useOutreach } from './Opportunities.jsx';
 import { useEffect, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Icon, Logo } from './components/ui.jsx';
@@ -5,7 +6,7 @@ import { PostPreviewThumbnail, ResearchMediaPreview } from './components/Researc
 import readResearch from 'virtual:opraah-research';
 
 const unpack = ({ fields, rows }) => rows.map(row => Object.fromEntries(fields.map((field, i) => [field, row[i]])));
-const prepare = (records, searchFields) => unpack(records).map(row => ({
+const searchable = (records, searchFields) => records.map(row => ({
   ...row, search: searchFields.map(field => row[field] || '').join(' ').toLocaleLowerCase(),
 }));
 const TABS = [['creators', 'Creator roster'], ['brands', 'Brand leads'], ['audit', 'Post audit'], ['method', 'Data guide']];
@@ -37,9 +38,9 @@ const date = value => value ? new Date(value + 'T00:00:00Z').toLocaleDateString(
 const matchesPlatform = (row, platform) => platform === PLATFORMS[0] || row.platform === platform;
 
 function prepareDirectory(snapshot) {
-  const CREATORS = prepare(snapshot.creators, ['name', 'account', 'category', 'row', 'platform']);
-  const POSTS = prepare(snapshot.posts, ['name', 'title', 'brand', 'sector', 'url', 'tier']);
-  const BRANDS = prepare(snapshot.brands, ['name', 'sector', 'category', 'platform']);
+  const CREATORS = searchable(unpack(snapshot.creators), ['name', 'account', 'category', 'row', 'platform']);
+  const POSTS = searchable(unpack(snapshot.posts), ['name', 'title', 'brand', 'sector', 'url', 'tier']);
+  const BRANDS = searchable(unpack(snapshot.brands).map(classifyBrand), ['name', 'sector', 'category', 'platform']);
   return { CREATORS, POSTS, BRANDS,
     tierOptions: [...new Set(POSTS.map(row => row.tier))].sort((a, b) => tierName(a).localeCompare(tierName(b))),
     categoryOptions: [...new Set(CREATORS.map(row => row.category).filter(Boolean))].sort(),
