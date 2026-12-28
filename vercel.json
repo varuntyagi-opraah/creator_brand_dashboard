@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "api/post-cover.js": {
+      "includeFiles": "src/data/roster-research.json"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/covers/:code", "destination": "/api/post-cover?code=:code" }
+  ]
+}

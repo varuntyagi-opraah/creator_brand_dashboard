@@ -45,6 +45,7 @@ export async function serveCover(req, res, code) {
     'Content-Type': image.type,
     'Content-Length': image.data.length,
     'Cache-Control': 'private, max-age=86400',
+    'Vercel-CDN-Cache-Control': 'public, max-age=86400',
     'X-Content-Type-Options': 'nosniff',
   });
   res.end(image.data);
