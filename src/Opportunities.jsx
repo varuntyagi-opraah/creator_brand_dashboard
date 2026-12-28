@@ -85,7 +85,7 @@ function CreatorPicker({ creator, suggestions, retainedSelection, disabled, onSe
       aria-controls={expanded ? id + '-options' : undefined} disabled={disabled || !options.length}
       onClick={() => setExpanded(value => !value)}>
       <span id={id + '-value'} className="op-creator-trigger-value">
-        {creator ? <CreatorIdentity key={creator} name={creator} detail={selected?.label} />
+        {creator ? <CreatorIdentity key={creator} name={creator} detail={selected?.score ? `Fit ${selected.score}/100 · ${selected.label}` : selected?.label} />
           : <span className="op-creator-placeholder">{options.length ? 'Choose a creator…' : 'No close creator matches found'}</span>}
       </span>
       <Icon name="chev" />
@@ -93,7 +93,7 @@ function CreatorPicker({ creator, suggestions, retainedSelection, disabled, onSe
     {expanded && <div className="op-creator-options" id={id + '-options'} role="group" aria-label="Suggested creators">
       {options.map(item => <button type="button" key={item.name} className="op-creator-option"
         aria-pressed={creator === item.name} onClick={() => { onSelect(item.name); close(); }}>
-        <CreatorIdentity name={item.name} detail={item.label} />
+        <CreatorIdentity name={item.name} detail={item.score ? `Fit ${item.score}/100 · ${item.label}` : item.label} />
         {creator === item.name && <span className="op-creator-selected"><Icon name="check" /></span>}
       </button>)}
     </div>}

@@ -1,4 +1,5 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { FitScore } from '../components/ui.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { PostPreviewThumbnail, ResearchMediaPreview } from '../components/ResearchPreview.jsx';
 import {
@@ -626,7 +627,7 @@ function matchRow(id, c, full = false) {
       >
         {face(c.face, full ? 64 : 38)}
         <div className={'min'}>
-          <b>{c.name}</b>
+          <b>{c.name}</b>{!demo && <FitScore match={B(id).recommendations.get(c.id)} />}
           <p className={'muted smallish'}>{[c.language, c.focus, c.platform].filter(Boolean).join(' · ')}</p>
           {full ? (
             <p
@@ -826,13 +827,13 @@ function matchInfo(id) {
     return modal(
       'Why these creators?',
       <div className="stack">
-        <p>Opraah creators are ranked by past sponsorships and content fit for {B(id).name}.</p>
+        <p>Fit for {B(id).name} is scored out of 100. Past work with this brand ranks highest, followed by similar sponsorships, related sponsorships and creator niche.</p>
         <p>Check availability, exclusivity and rates with the talent team before pitching.</p>
         {matches(id).map((c) => (
           <button className="chooser row" key={c.id} onClick={() => openCreator(c.id, id)}>
             {face(c.face)}
             <span>
-              <b>{c.name}</b>
+              <b>{c.name}</b><FitScore match={B(id).recommendations.get(c.id)} />
               <br />
               {pitchIdea(id, c)}
             </span>

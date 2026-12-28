@@ -194,6 +194,21 @@ function profileFits(target, label) {
   return fits;
 }
 
+// Keep evidence tiers distinct on the 100-point fit scale. Niche alignment
+// contributes up to 78 points to raw strength, five proofs up to 70, and
+// a proof on the campaign platform another 18.
+const scoreBands = {
+  2: [1, 49, 78],
+  3: [50, 69, 166],
+  4: [70, 84, 166],
+  5: [85, 100, 166],
+};
+
+function fitScore(level, strength) {
+  const [low, high, maximum] = scoreBands[level];
+  return low + Math.round((high - low) * Math.min(strength, maximum) / maximum);
+}
+
 export function recommendCreators(brand) {
   const classified = brandTopics(brand.name, brand.sector, brand.category);
   const target = classified.length ? observedTopics(brand, classified) : inferProductTopic(brand);
@@ -228,7 +243,7 @@ export function recommendCreators(brand) {
       + (proof && brand.platforms.has(proofPlatform(proof)) ? 18 : 0);
     results.push({
       name: person.name, reason, label, target: targetLabel, niche: niche.label, proofs: level === 2 ? [] : proofs,
-      level, strength, recent: proof?.date || '',
+      score: fitScore(level, strength), level, strength, recent: proof?.date || '',
     });
   }
   results.sort((a, b) => b.level - a.level || b.strength - a.strength

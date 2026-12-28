@@ -7,6 +7,11 @@ export function Icon({ name, cls = '' }) {
   return <span className={'ico ' + cls} aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }
 
+export function FitScore({ match }) {
+  if (!match) return null;
+  return <span className="fit-score" title={match.reason}>Fit {match.score}/100</span>;
+}
+
 export function Logo({ decorative }) {
   return <span className="logo" role={decorative ? undefined : 'img'}
     aria-label={decorative ? undefined : 'Opraah'} aria-hidden={decorative || undefined} />;

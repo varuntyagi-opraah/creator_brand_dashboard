@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { FitScore } from '../components/ui.jsx';
 import { compared, options, openBrand, picks, selection, liveDeals } from './discover.jsx';
 import { CreatorEmails } from './creator-emails.jsx';
 import {
@@ -239,14 +240,15 @@ function BrandOpportunities({ creator, targets, bid }) {
         {targets.map((brand) => {
           const restriction = conflict(brand.id, creator.id);
           const checked = selected.includes(brand.id);
+          const match = brand.recommendations?.get(creator.id);
           const details = (
             <>
               {logo(brand.id)}
               <span className="grow">
-                <b>{brand.name}</b>
+                <b>{brand.name}</b><FitScore match={match} />
                 <br />
                 <span className={'smallish ' + (restriction ? 'danger' : 'muted')}>
-                  {restriction || brand.angle}
+                  {restriction || match?.label || brand.angle}
                 </span>
               </span>
             </>
@@ -331,8 +333,14 @@ function openCreator(id, bid = '') {
   const c = C(id);
   if (!c) return;
   const targets = brands
-    .filter((b) => b.ids.includes(id))
-    .sort((a, b) => Number(b.id === bid) - Number(a.id === bid));
+    .filter((brand) => demo ? brand.ids.includes(id) : brand.recommendations.has(id))
+    .sort((a, b) => {
+      if (demo) return Number(b.id === bid) - Number(a.id === bid);
+      const first = a.recommendations.get(id);
+      const second = b.recommendations.get(id);
+      return second.score - first.score || second.strength - first.strength
+        || second.recent.localeCompare(first.recent) || a.name.localeCompare(b.name);
+    });
   drawer(
     'Creator profile',
     <div className="creator-profile">
