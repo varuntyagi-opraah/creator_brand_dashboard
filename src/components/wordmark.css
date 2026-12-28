@@ -1,0 +1,24 @@
+[data-theme="light"] img.logo {
+  background-color: #fff;
+}
+
+[data-theme="dark"] img.logo {
+  content: url('../workspace/assets/opraah-wordmark-reversed.png');
+}
+
+@media (min-width: 1081px) {
+  [data-theme="light"] .workspace-rail .wordmark .logo {
+    content: normal;
+  }
+
+  [data-theme] .workspace-rail .wordmark {
+    background-color: #fff;
+    border-radius: 8px;
+    padding: 6px 8px;
+    height: calc(var(--rail) * 0.27);
+  }
+
+  [data-theme="dark"] .workspace-rail .wordmark {
+    background-color: #222225;
+  }
+}
