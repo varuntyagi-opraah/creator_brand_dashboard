@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CREATORS, D, GAP, MON, PLAT, POSTS, SECTOR_OF, byId, fmt, fmtDate, fmtPct, inScope, listText, monthKeys, platsOf, plural } from '../lib/core.js';
+import { CREATORS, D, GAP, MON, PLAT, POSTS, byId, fmt, fmtDate, fmtPct, inScope, listText, monthKeys, platsOf, plural } from '../lib/core.js';
 import { Icon, TipRow, useTip } from './ui.jsx';
 
 function Monthly({ S }) {
@@ -61,7 +61,6 @@ export default function About({ S, set, act }) {
   const small = CREATORS.flatMap(c => ((c.yt && c.yt.channels) || []).filter(x => x.scanned < 30).map(x => ({ c, x })));
   const rev = POSTS.filter(p => inScope(p, S.platform) && p.review), byC = new Map();
   rev.forEach(p => byC.set(p.cid, (byC.get(p.cid) || []).concat(p)));
-  const nSect = new Set(SECTOR_OF.values()).size;
   return (
     <section id="about">
       <div className="sec-head">
@@ -110,15 +109,7 @@ export default function About({ S, set, act }) {
           {rev.length ? <button className="btn" type="button" style={{ marginTop: 14 }} onClick={() => act.showEvidence({ er: true })}>Show all in Evidence</button> : null}
         </div>
         <div className="card span-12">
-          <div className="card-head"><div><h3>How to read this</h3></div></div>
-          <dl className="defs">
-            <div><dt><span className="sw a" />Brand deal</dt><dd>The post promotes an outside brand: paid-partnership flag, ad disclosure, sponsor read, code or brand link.</dd></div>
-            <div><dt><span className="sw b" />Own brand</dt><dd>The creator's own product, show, course, book, tour or merch. Not counted as a brand lead.</dd></div>
-            <div><dt><Icon name="warn" cls="warn-ico" />Needs review</dt><dd>Low-confidence row or brand not named in the source. Check the post before quoting it as a deal.</dd></div>
-            <div><dt>Sectors</dt><dd id="sector-def">{`${nSect} sectors from the knowledge base's brand-sector list (${D.meta.sectorFiles.join(' + ')}). Brands not on it show as "Unclassified" rather than guessed.`}</dd></div>
-            <div><dt>Counting</dt><dd>A YouTube video naming several brands has one row per brand. Creator totals add each creator's own counts, so a collaboration post counts for each creator; brand totals count it once.</dd></div>
-          </dl>
-          <p className="foot-note" id="source-note">{`Source: ${D.meta.source} (${fmt(D.meta.rows.ig)} Instagram rows, ${fmt(D.meta.rows.yt)} YouTube rows) · posts from ${fmtDate(D.meta.earliestPost)} to ${fmtDate(D.meta.latestPost)} · built ${D.meta.generated}.`}</p>
+          <p className="foot-note" id="source-note" style={{ marginTop: 0 }}>{`Source: ${D.meta.source} (${fmt(D.meta.rows.ig)} Instagram rows, ${fmt(D.meta.rows.yt)} YouTube rows) · posts from ${fmtDate(D.meta.earliestPost)} to ${fmtDate(D.meta.latestPost)} · built ${D.meta.generated}.`}</p>
         </div>
       </div>
     </section>

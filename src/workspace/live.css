@@ -1,0 +1,306 @@
+:root {
+  --surface: #fff;
+  --surface-2: var(--light);
+  --line-2: var(--line);
+  --text: #191b22;
+  --text-3: var(--muted);
+}
+.workspace-initials {
+  display: inline-grid;
+  place-items: center;
+  width: var(--initials-size);
+  height: var(--initials-size);
+  background: #ebeef5;
+  color: #50576d;
+  flex: none;
+}
+img.brandtile {
+  object-fit: contain;
+  background: white;
+}
+.brand-id b,
+.brand-id small,
+.rec .min,
+.chooser .grow {
+  overflow-wrap: anywhere;
+}
+.review-title {
+  flex-wrap: wrap;
+}
+.r-preview-media .ico,
+.r-preview-thumb .ico {
+  width: 18px;
+  height: 18px;
+}
+.r-preview-thumb {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 46px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.r-preview-thumb > .ico {
+  width: 20px;
+  height: 20px;
+}
+.r-cover-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.r-cover-image.is-loaded {
+  opacity: 1;
+}
+.r-thumb-play {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #111b;
+  color: #fff;
+}
+.r-preview-thumb .r-thumb-play .ico {
+  width: 11px;
+  height: 11px;
+}
+
+.r-preview-media {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  padding: 16px;
+  align-self: start;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+.r-media-cover {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: min(64dvh, 570px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: #171717;
+}
+.r-media-cover.is-instagram {
+  aspect-ratio: 4/5;
+}
+.r-media-cover[hidden] {
+  display: none;
+}
+.r-media-cover .r-cover-image {
+  object-fit: contain;
+}
+.r-cover-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: absolute;
+  inset: 0;
+  color: #bbb;
+  font-size: 13px;
+}
+.r-cover-fallback > .ico {
+  width: 32px;
+  height: 32px;
+}
+.r-retry-cover {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px;
+}
+.r-media-play {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #ffffff35;
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: #fff;
+  background: #141414e8;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.r-media-play:hover {
+  background: #000;
+}
+.r-media-play .ico {
+  width: 17px;
+  height: 17px;
+}
+.r-media-embed {
+  width: 100%;
+  background: #151515;
+  border-radius: 8px;
+  overflow: auto;
+  aspect-ratio: 16/9;
+}
+.r-media-embed.is-instagram {
+  aspect-ratio: auto;
+  max-height: min(64dvh, 570px);
+}
+.r-media-embed iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.r-media-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.r-media-actions :is(a, button) {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.r-media-actions a:hover,
+.r-media-actions button:hover {
+  background: var(--surface-2);
+}
+.r-media-actions .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.brand-shots .r-preview-thumb,
+.shotstrip .r-preview-thumb,
+.focus-shot .r-preview-thumb {
+  width: 100%;
+  height: 100%;
+}
+.focus-shot .r-preview-thumb {
+  position: relative;
+  inset: auto;
+  color: var(--muted);
+  background: var(--light);
+}
+.focus-shot .r-thumb-play {
+  display: none;
+}
+.focus-shot .r-cover-image {
+  object-fit: contain;
+}
+.r-preview-media {
+  position: static;
+  padding: 0;
+  border: none;
+}
+.r-media-cover.is-instagram {
+  max-height: 42dvh;
+}
+.r-media-embed.is-instagram {
+  max-height: 45dvh;
+}
+
+.brand-shots .r-thumb-play,
+.shotstrip .r-thumb-play {
+  inset: auto 4px 4px auto;
+  width: 18px;
+  height: 18px;
+}
+.brand-shots .r-preview-thumb,
+.shotstrip .r-preview-thumb {
+  display: grid;
+}
+.workspace-initials svg {
+  margin: 0;
+}
+@container content (min-width: 800px) {
+  .rel {
+    font-size: clamp(12px, 1.2cqw, 13px);
+    padding-left: 0.25cqw;
+    gap: 0.5cqw;
+  }
+}
+
+.face-set .workspace-initials {
+  border: 2px solid white;
+}
+.face-set .workspace-initials + *,
+.face-set img + .workspace-initials {
+  margin-left: -9px;
+}
+.face-set .workspace-initials svg {
+  width: 55%;
+  height: 55%;
+}
+.review-title a.btn {
+  text-decoration: none;
+}
+.stats3 a {
+  text-decoration: none;
+  color: inherit;
+}
+.pitch-choice {
+  padding: 0 6px 0 0;
+  gap: 8px;
+}
+.pitch-choice label {
+  cursor: pointer;
+  padding: 13px 0 13px 12px;
+}
+.pitch-choice.current {
+  background: var(--peach);
+}
+.pitch-choice .iconbtn {
+  width: 40px;
+  height: 40px;
+}
+.pitch-choice .iconbtn:hover {
+  background: var(--line);
+}
+.pitch-email textarea {
+  min-height: 220px;
+  line-height: 1.55;
+}
+.pitch-email summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 10px;
+}
+.pitch-email summary + .stack {
+  margin: 8px 0 14px;
+}
+.chooser,
+.review-title h1,
+.popup h2,
+.review-media h3 {
+  overflow-wrap: anywhere;
+}

@@ -3,14 +3,18 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Opraah sponsor research dashboard (top 50 creators), React version of insta_scraper/sponsor_dashboard.",
+  "description": "Opraah creator and brand research dashboard",
   "scripts": {
+    "sync-workbook": "python3 scripts/sync-workbook.py",
     "sync-data": "node scripts/sync-data.mjs",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync-research": "python3 scripts/sync-research.py"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "^3.15.4",
+    "fflate": "^0.8.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
