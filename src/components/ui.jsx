@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import wordmark from '../workspace/assets/opraah-wordmark.png';
 import './wordmark.css';
 import { ICONS, fmt, mediaOf, thumbUrl, kindLabel, byId, platsOf, plural, warmInstagram } from '../lib/core.js';
 
@@ -9,7 +8,8 @@ export function Icon({ name, cls = '' }) {
 }
 
 export function Logo({ decorative }) {
-  return <img className="logo" src={wordmark} alt={decorative ? '' : 'Opraah'} />;
+  return <span className="logo" role={decorative ? undefined : 'img'}
+    aria-label={decorative ? undefined : 'Opraah'} aria-hidden={decorative || undefined} />;
 }
 
 /* Segmented control: one row of pill buttons, the picked one filled. */

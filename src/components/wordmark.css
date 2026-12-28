@@ -1,5 +1,30 @@
-[data-theme="dark"] img.logo {
-  content: url('../workspace/assets/opraah-wordmark-reversed.png');
+.logo {
+  display: inline-block;
+  position: relative;
+  aspect-ratio: 948 / 264;
+}
+.logo::before,
+.logo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mask: url('../workspace/assets/opraah-wordmark.png') center / contain no-repeat;
+  color-scheme: only light;
+}
+/* Split the original artwork at the transparent gap between the symbol and lettering. */
+.logo::before {
+  background-color: #ff5e00;
+  clip-path: inset(0 61.6% 0 0);
+}
+.logo::after {
+  /* The actual surface can differ from the saved theme in the workspace or browser. */
+  background-color: white;
+  clip-path: inset(0 0 0 38.4%);
+  mix-blend-mode: difference;
+}
+.wordmark .logo {
+  width: 100%;
+  max-height: 100%;
 }
 
 @media (min-width: 1081px) {
