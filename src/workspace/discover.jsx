@@ -826,7 +826,7 @@ function matchInfo(id) {
     return modal(
       'Why these creators?',
       <div className="stack">
-        <p>Up to 12 Opraah creators ranked by past sponsorships and content fit for {B(id).name}.</p>
+        <p>Opraah creators are ranked by past sponsorships and content fit for {B(id).name}.</p>
         <p>Check availability, exclusivity and rates with the talent team before pitching.</p>
         {matches(id).map((c) => (
           <button className="chooser row" key={c.id} onClick={() => openCreator(c.id, id)}>

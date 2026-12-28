@@ -194,7 +194,7 @@ function profileFits(target, label) {
   return fits;
 }
 
-export function recommendCreators(brand, limit = 12) {
+export function recommendCreators(brand) {
   const classified = brandTopics(brand.name, brand.sector, brand.category);
   const target = classified.length ? observedTopics(brand, classified) : inferProductTopic(brand);
   const targetLabel = target.map(topic => topic.name).join(' / ');
@@ -233,6 +233,6 @@ export function recommendCreators(brand, limit = 12) {
   }
   results.sort((a, b) => b.level - a.level || b.strength - a.strength
     || b.recent.localeCompare(a.recent) || a.name.localeCompare(b.name));
-  return results.slice(0, limit);
+  return results;
 }
 

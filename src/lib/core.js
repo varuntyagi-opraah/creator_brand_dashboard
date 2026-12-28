@@ -1,6 +1,7 @@
 // Data preparation and helpers. Logic is carried over unchanged from the original dashboard script;
 // functions that depended on the global platform now take it as an argument.
 import RAW from '../data/dashboard.json';
+import { classifyBrand } from './brand-categories.js';
 
 export const D = RAW;
 export const ACTIVE_DAYS = 30;
@@ -48,10 +49,20 @@ export const CUTOFF = (() => { const d = new Date(D.meta.latestPost + 'T00:00:00
 export const CREATORS = D.creators.map(c => ({ ...c, initials: initials(c.name),
   search: [c.name, c.ig && c.ig.handle, ...((c.yt && c.yt.channels) || []).map(x => x.handle + ' ' + x.name)].join(' ').toLowerCase() }));
 export const byId = new Map(CREATORS.map(c => [c.id, c]));
-// one sector per brand group: the most common sector among its brand-deal rows
-export const SECTOR_OF = (() => { const m = new Map(); D.posts.forEach(p => { if (p.type !== 'A' || !p.group || !p.sector) return;
-  const c = m.get(p.group) || new Map(); c.set(p.sector, (c.get(p.sector) || 0) + 1); m.set(p.group, c); });
-  return new Map([...m].map(([g, c]) => [g, [...c].sort((x, y) => y[1] - x[1])[0][0]])); })();
+// Keep the most frequent recorded sector for each group and apply the shared brand review.
+export const SECTOR_OF = (() => {
+  const counts = new Map();
+  for (const post of D.posts) {
+    if (post.type !== 'A' || !post.group) continue;
+    if (!counts.has(post.group)) counts.set(post.group, new Map());
+    const sectors = counts.get(post.group);
+    if (post.sector) sectors.set(post.sector, (sectors.get(post.sector) || 0) + 1);
+  }
+  return new Map([...counts].map(([name, sectors]) => {
+    const sector = [...sectors].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return [name, classifyBrand({ name, sector }).sector];
+  }));
+})();
 export const POSTS = D.posts.map(p => ({ ...p, gsector: SECTOR_OF.get(p.group) || null,
   search: [p.brand, p.group, SECTOR_OF.get(p.group), byId.get(p.cid).name, p.handle, p.channel, p.note].join(' ').toLowerCase() }));
 export const postsBy = new Map();

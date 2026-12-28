@@ -11,11 +11,20 @@ const catalogFallback = new Map(Object.entries(reviewedCategories).map(
   ([name, sector]) => [brandKey(name), sector],
 ));
 
+// Explicit brand identities take precedence over inconsistent workbook labels.
+const primaryCategories = new Map([
+  ['xyxx', 'Lifestyle'], ['xyxxcrew', 'Lifestyle'],
+  ['bewakoof', 'Fashion & apparel'], ['bewakoofcom', 'Fashion & apparel'],
+  ['skechers', 'Footwear & bags'], ['skechersindia', 'Footwear & bags'],
+  ['sketchers', 'Footwear & bags'], ['sketchersindia', 'Footwear & bags'],
+]);
+
 // Corrections supported by the existing creator dossiers and research categories.
 // The knowledge graph sometimes groups automotive, skincare, and unrelated
 // products under broad or incorrect industries.
 export const reviewedProducts = {
   __proto__: null,
+  bewakoof: 'Fashion & apparel', skechers: 'Footwear & bags', sketchers: 'Footwear & bags',
   playstation: 'Gaming', sonyplaystation: 'Gaming', cosmicbyte: 'Gaming',
   castrol: 'Automotive', tataaeris: 'Automotive', tatanexon: 'Automotive',
   ather: 'Automotive', hyundai: 'Automotive', heromotocorp: 'Automotive',
@@ -68,8 +77,8 @@ const additionalLabels = {
 
 export function classifyBrand(brand) {
   const key = brandKey(brand.name);
-  // The workspace groups XYXX and its Instagram handle under Lifestyle.
-  if (key === 'xyxx' || key === 'xyxxcrew') return { ...brand, category: 'Lifestyle', sector: 'Lifestyle' };
+  const primary = primaryCategories.get(key);
+  if (primary) return { ...brand, category: primary, sector: primary };
   const metadata = portfolio.brandMetadata?.[key];
   const alias = Object.hasOwn(aliases, key) ? aliases[key] : undefined;
   const related = alias && portfolio.brandMetadata?.[alias];

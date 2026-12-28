@@ -252,7 +252,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
   const person = roster.find(item => item.name === creator);
   const recommendation = brand.recommendations.find(item => item.name === creator);
   const retainedSelection = person && !recommendation;
-  const suggestions = brand.recommendations.slice(0, retainedSelection ? 11 : 12);
+  const suggestions = brand.recommendations;
   const defaultDraft = draftFor(brand, displayName(creator));
   const draft = record.draft ?? defaultDraft;
   const [feedback, setFeedback] = useState('');
