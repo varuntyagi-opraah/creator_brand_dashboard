@@ -11,7 +11,9 @@ export function Icon({ name, cls = '' }) {
 export function FitScore({ match }) {
   if (match?.score == null) return null;
   const label = `Fit score ${match.score}%`;
-  return <span className="fit-score" role="img" aria-label={label}
+  return <span className="fit-score" role="meter" aria-label="Fit score"
+    aria-valuemin={0} aria-valuemax={100} aria-valuenow={match.score} aria-valuetext={`${match.score}%`}
+    style={{ '--fit-fill': `${match.score}%` }}
     title={match.reason ? `${label} · ${match.reason}` : label}>{match.score}%</span>;
 }
 

@@ -1,18 +1,25 @@
 .fit-score {
   display: inline-grid;
+  position: relative;
   place-items: center;
-  box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
   flex: none;
-  margin-inline-start: 0.4rem;
+  margin-inline: 0.4rem 0.125rem;
   vertical-align: middle;
-  border-radius: 50%;
-  background-color: #166534;
-  color: #fff;
   font-size: 0.6875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
+}
+
+.fit-score::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#168447 var(--fit-fill), #bfcac3 var(--fit-fill));
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  pointer-events: none;
 }
