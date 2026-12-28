@@ -609,14 +609,6 @@ main .btn:not(.primary, .dark, .ghost) {
   /* Let the collaboration panel set the shared row height. */
   contain: size;
 }
-.fit-score {
-  display: inline-block;
-  margin-inline-start: 0.6em;
-  font-size: 0.82em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .pitch-list {
   flex: 1;
   min-height: 0;

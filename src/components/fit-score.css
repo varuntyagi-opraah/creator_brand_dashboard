@@ -1,0 +1,18 @@
+.fit-score {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  margin-inline-start: 0.4rem;
+  vertical-align: middle;
+  border-radius: 50%;
+  background-color: #166534;
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}

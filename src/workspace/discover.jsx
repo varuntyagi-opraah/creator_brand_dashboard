@@ -827,7 +827,7 @@ function matchInfo(id) {
     return modal(
       'Why these creators?',
       <div className="stack">
-        <p>Fit for {B(id).name} is scored out of 100. Past work with this brand ranks highest, followed by similar sponsorships, related sponsorships and creator niche.</p>
+        <p>Fit for {B(id).name} is shown as a percentage. Past work with this brand ranks highest, followed by similar sponsorships, related sponsorships and creator niche.</p>
         <p>Check availability, exclusivity and rates with the talent team before pitching.</p>
         {matches(id).map((c) => (
           <button className="chooser row" key={c.id} onClick={() => openCreator(c.id, id)}>

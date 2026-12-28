@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Icon } from './components/ui.jsx';
+import { FitScore, Icon } from './components/ui.jsx';
 import { PostPreviewThumbnail } from './components/ResearchPreview.jsx';
 import { outreachRequest, useOutreachServices } from './lib/outreach-services.js';
 import { dateRange, draftFor, groupPromotions, indexPromotions, roster, researchStart } from './lib/opportunities.js';
@@ -37,7 +37,7 @@ const rosterByName = new Map(roster.map(person => [person.name, person]));
 const instagramHandle = person => person?.instagram
   ? new URL(person.instagram).pathname.split('/').filter(Boolean)[0] : '';
 
-function CreatorIdentity({ name, detail, compact = false }) {
+function CreatorIdentity({ name, match, compact = false }) {
   const person = rosterByName.get(name);
   const handle = instagramHandle(person);
   const portrait = portraits[handle.toLowerCase()];
@@ -50,9 +50,9 @@ function CreatorIdentity({ name, detail, compact = false }) {
         : <span aria-hidden="true">{initials || '?'}</span>}
     </span>
     <span className="op-creator-text">
-      <strong>{displayName(name)}</strong>
+      <strong>{displayName(name)}<FitScore match={match} /></strong>
       {handle && <span className="op-creator-handle">@{handle}</span>}
-      {detail && <span className="op-creator-reason">{detail}</span>}
+      {match?.label && <span className="op-creator-reason">{match.label}</span>}
     </span>
   </span>;
 }
@@ -85,7 +85,7 @@ function CreatorPicker({ creator, suggestions, retainedSelection, disabled, onSe
       aria-controls={expanded ? id + '-options' : undefined} disabled={disabled || !options.length}
       onClick={() => setExpanded(value => !value)}>
       <span id={id + '-value'} className="op-creator-trigger-value">
-        {creator ? <CreatorIdentity key={creator} name={creator} detail={selected?.score ? `Fit ${selected.score}/100 · ${selected.label}` : selected?.label} />
+        {creator ? <CreatorIdentity key={creator} name={creator} match={selected} />
           : <span className="op-creator-placeholder">{options.length ? 'Choose a creator…' : 'No close creator matches found'}</span>}
       </span>
       <Icon name="chev" />
@@ -93,7 +93,7 @@ function CreatorPicker({ creator, suggestions, retainedSelection, disabled, onSe
     {expanded && <div className="op-creator-options" id={id + '-options'} role="group" aria-label="Suggested creators">
       {options.map(item => <button type="button" key={item.name} className="op-creator-option"
         aria-pressed={creator === item.name} onClick={() => { onSelect(item.name); close(); }}>
-        <CreatorIdentity name={item.name} detail={item.score ? `Fit ${item.score}/100 · ${item.label}` : item.label} />
+        <CreatorIdentity name={item.name} match={item} />
         {creator === item.name && <span className="op-creator-selected"><Icon name="check" /></span>}
       </button>)}
     </div>}

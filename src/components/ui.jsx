@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './wordmark.css';
+import './fit-score.css';
 import { ICONS, fmt, mediaOf, thumbUrl, kindLabel, byId, platsOf, plural, warmInstagram } from '../lib/core.js';
 
 /* Icons are static SVG constants (never data), so rendering them as HTML is safe. */
@@ -8,8 +9,10 @@ export function Icon({ name, cls = '' }) {
 }
 
 export function FitScore({ match }) {
-  if (!match) return null;
-  return <span className="fit-score" title={match.reason}>Fit {match.score}/100</span>;
+  if (match?.score == null) return null;
+  const label = `Fit score ${match.score}%`;
+  return <span className="fit-score" role="img" aria-label={label}
+    title={match.reason ? `${label} · ${match.reason}` : label}>{match.score}%</span>;
 }
 
 export function Logo({ decorative }) {
