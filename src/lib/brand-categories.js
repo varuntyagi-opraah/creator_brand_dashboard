@@ -1,8 +1,15 @@
 import portfolio from '../data/portfolio.json';
 import aliases from '../data/brand-mark-aliases.json';
+import reviewedCategories from '../data/reviewed-brand-categories.json';
 
 export const brandKey = name => name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const known = label => label && label.trim().toLowerCase() !== 'unclassified' ? label.trim() : '';
+
+// Fill gaps in the workbook using the product in a linked promotion, creator
+// dossier, or the brand's own catalogue. Match the whole name or handle only.
+const catalogFallback = new Map(Object.entries(reviewedCategories).map(
+  ([name, sector]) => [brandKey(name), sector],
+));
 
 // Corrections supported by the existing creator dossiers and research categories.
 // The knowledge graph sometimes groups automotive, skincare, and unrelated
@@ -70,6 +77,7 @@ export function classifyBrand(brand) {
   const sector = known(brand.sector) || known(metadata?.sector) || known(metadata?.knowledgeSector)
     || additionalLabels[key] || reviewedProducts[key]
     || known(related?.sector) || known(related?.knowledgeSector) || known(related?.category)
-    || additionalLabels[alias] || reviewedProducts[alias] || category;
+    || additionalLabels[alias] || reviewedProducts[alias] || category
+    || catalogFallback.get(key) || catalogFallback.get(alias);
   return { ...brand, category, sector: sector || '' };
 }
