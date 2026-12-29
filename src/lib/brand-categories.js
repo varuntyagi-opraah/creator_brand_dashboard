@@ -90,3 +90,90 @@ export function classifyBrand(brand) {
     || catalogFallback.get(key) || catalogFallback.get(alias);
   return { ...brand, category, sector: sector || '' };
 }
+
+
+// Insights uses one primary category per brand. Keep compound product labels on
+// the brand page and group them with the corresponding single-category labels.
+const insightGroups = {
+  'Smartphones': ['Smartphone', 'Mobile phones', 'Mobile phone', 'Smartphones / audio', 'Smartphones / consumer electronics'],
+  'Consumer electronics': ['Electronics', 'Consumer electronics / entertainment', 'Consumer tech'],
+  'Audio & wearables': ['Audio', 'Wearables'],
+  'Telecom': ['Mobile / broadband services', 'Mobile services', 'Broadband services'],
+  'AI & software': ['Software', 'Software / digital services', 'Digital services', 'Internet services'],
+  'Gaming': ['Mobile game', 'Esports'],
+  'Fashion & apparel': ['Fashion', 'Clothing', 'Apparel', 'Clothing / accessories', 'Fashion e-commerce'],
+  'Jewellery & watches': ['Jewellery', 'Jewelry', 'Jewelry & watches', 'Watches'],
+  'Makeup & cosmetics': ['Makeup', 'Cosmetics'],
+  'Haircare': ['Professional haircare', 'Haircare devices'],
+  'Skincare': ['Skin care'],
+  'Body care & soap': ['Soap', 'Soap / personal care'],
+  'Personal care & hygiene': ['Personal care', 'Ayurvedic personal care'],
+  'Beauty & personal care': ['Beauty', 'Luxury beauty', 'Beauty / haircare', 'Makeup / skincare', 'Skincare / haircare'],
+  "Men's grooming": [],
+  'Food & beverage': ['Food & beverages', 'Packaged foods', 'Beverages', 'Chocolate', 'Instant noodles', 'Tea', 'Grocery'],
+  'Food services': ['Food delivery'],
+  'Health & supplements': ['Nutrition', 'Health drink', 'Health drinks'],
+  'Health & wellness': ['Fitness apps'],
+  'Healthcare': ['Hospitals', 'Health services'],
+  'Fintech & insurance': ['Finance', 'Financial services', 'Insurance marketplace', 'Payments'],
+  'Travel & hospitality': ['Travel services', 'Air travel'],
+  'Travel & mobility': ['Transport', 'Mobility / logistics'],
+  'Automotive': ['Vehicles'],
+  'Real estate': ['Property'],
+  'Home appliances': ['Appliances', 'Home appliances / haircare devices'],
+  'Home & furnishing': ['Furniture / bedding', 'Home & living'],
+  'Home & cleaning': ['Home care', 'Cleaning', 'Cleaning / laundry', 'Laundry', 'Laundry detergent'],
+  'Retail & e-commerce': ['E-commerce marketplace', 'Shopping', 'E-commerce & quick commerce'],
+  'Logistics & delivery': ['Delivery'],
+  'Media & entertainment': ['Media & OTT', 'Streaming / video'],
+  'Events & services': ['Dining / events app'],
+  'Pet care': ['Pet food'],
+  'Sport & fitness equipment': ['Sportswear', 'Sporting goods'],
+};
+
+const categoryKey = label => label.toLowerCase().trim()
+  .replace(/[’‘]/g, "'")
+  .replace(/\s+/g, ' ')
+  .replace(/\s*\/\s*/g, ' / ');
+const insightLabels = new Map(Object.entries(insightGroups).flatMap(([primary, labels]) =>
+  [primary, ...labels].map(label => [categoryKey(label), primary])
+));
+
+// Resolve broad or misleading source labels using the products in the audited
+// campaigns. For example, Xiaomi's TV promotions stay in consumer electronics.
+const insightOverrides = new Map([
+  ['oneplus', 'Smartphones'], ['tecno', 'Smartphones'], ['redmi', 'Smartphones'],
+  ['asus', 'Laptops & PC'], ['boat', 'Audio & wearables'], ['noise', 'Audio & wearables'],
+  ['gonoise', 'Audio & wearables'], ['jbl', 'Audio & wearables'], ['fireboltt', 'Audio & wearables'],
+  ['sony', 'Media & entertainment'], ['duolingoenglishtest', 'Education'],
+  ['tamilshaadi', 'Dating apps'], ['shaadicom', 'Dating apps'], ['theleague', 'Dating apps'],
+  ['rocketnew', 'AI & software'], ['neo', 'Audio & wearables'],
+  ['tatasierraev', 'Automotive'], ['tataharrierev', 'Automotive'],
+  ['abccargo', 'Logistics & delivery'], ['delhivery', 'Logistics & delivery'],
+  ['borzowefast', 'Logistics & delivery'], ['zomato', 'Food services'], ['toing', 'Food services'],
+  ['urbancompany', 'Home services'], ['urbancompanypartial', 'Home services'],
+  ['nawgati', 'AI & software'], ['triggr', 'Audio & wearables'],
+  ['ushamaximusplusmixergrinder', 'Kitchen appliances'], ['delonghi', 'Kitchen appliances'],
+  ['gala', 'Home & cleaning'], ['simple', 'Skincare'], ['bebodywise', 'Haircare'],
+  ['beconaturaldishwashliquid', 'Home & cleaning'], ['happiplanet', 'Home & cleaning'],
+  ['thedermaco', 'Skincare'], ['ponds', 'Skincare'], ['vaseline', 'Skincare'],
+  ['renee', 'Makeup & cosmetics'], ['lorealparis', 'Haircare'],
+  ['whisper', 'Feminine hygiene'], ['nua', 'Feminine hygiene'], ['stayfree', 'Feminine hygiene'],
+  ['fiama', 'Body care & soap'], ['santoor', 'Body care & soap'],
+  ['lenskart', 'Eyewear'], ['aldo', 'Footwear & bags'],
+  ['skyscanner', 'Travel & hospitality'], ['hdbeachresort', 'Travel & hospitality'],
+  ['elanzastays', 'Travel & hospitality'], ['koreatourismorganization', 'Travel & hospitality'],
+]);
+
+export function insightsCategory(brand) {
+  const key = brandKey(brand.name);
+  const label = known(brand.category) || known(brand.sector) || 'Unclassified';
+  const reviewed = primaryCategories.get(key) || insightOverrides.get(key) || reviewedProducts[key];
+  const source = reviewed || label;
+  const normalized = categoryKey(source);
+  const primary = insightLabels.get(normalized);
+  if (primary) return primary;
+  // A new mixed label can still use an established primary product category.
+  const first = normalized.split(' / ')[0];
+  return insightLabels.get(first) || source;
+}

@@ -4,6 +4,7 @@ import {
   defaultDays, periodOptions, periodLabel,
 } from './data.js';
 import { dateRange } from '../lib/opportunities.js';
+import { insightsCategory } from '../lib/brand-categories.js';
 import { Select, elements, flags, ic, toast } from './ui.jsx';
 import { F, openBrand } from './discover.jsx';
 import { openDeal } from './pipeline.jsx';
@@ -18,16 +19,6 @@ const { analyticsPage, insights } = (() => {
     owner = 'All owners',
     selection = 'All';
   const salesMode = () => R.id === 'sales';
-  const groups = {
-    Audio: 'Consumer tech',
-    Technology: 'Consumer tech',
-    Wearables: 'Consumer tech',
-    Grocery: 'Food & grocery',
-    'Food delivery': 'Food & grocery',
-    Fashion: 'Fashion & sport',
-    Sportswear: 'Fashion & sport',
-    Skincare: 'Beauty',
-  };
   const sum = (a, key) => a.reduce((t, x) => t + Number(x[key] || 0), 0);
   const count = (a, key) => new Set(a.flatMap((x) => (x.accounts ? [...x.accounts] : [x[key]]))).size;
   const plural = (n, s) => n + ' ' + (n === 1 ? s : s === 'opportunity' ? 'opportunities' : s + 's');
@@ -58,7 +49,7 @@ const { analyticsPage, insights } = (() => {
           prior,
           fit,
           active,
-          group: groups[b.category] || b.category,
+          group: insightsCategory(b),
           suggested,
           ready: suggested && reviewed && route,
           missing: [!reviewed && 'Review creator fit', !route && 'Verify a contact'].filter(Boolean).join(' · '),
@@ -118,17 +109,15 @@ const { analyticsPage, insights } = (() => {
       ready = a.filter((x) => x.ready),
       suggested = a.filter((x) => x.suggested),
       newCount = a.filter((x) => !x.prior).length;
-    const chart = [...new Set(a.map((x) => x.group))]
-      .map((g) => {
-        const rows = a.filter((x) => x.group === g);
-        const value = (list) => (metric === 'Brands' ? list.length : sum(list, 'vol'));
-        return {
-          g,
-          total: value(rows),
-          prior: value(rows.filter((x) => x.prior)),
-        };
-      })
-      .sort((x, y) => y.total - x.total);
+    const groups = new Map();
+    for (const row of a) {
+      const group = groups.get(row.group) || { g: row.group, total: 0, prior: 0 };
+      const value = metric === 'Brands' ? 1 : row.vol;
+      group.total += value;
+      if (row.prior) group.prior += value;
+      groups.set(row.group, group);
+    }
+    const chart = [...groups.values()].sort((x, y) => y.total - x.total);
     const max = Math.max(...chart.map((r) => r.total), 1);
     return (
       <>
@@ -259,7 +248,7 @@ const { analyticsPage, insights } = (() => {
           {'\n      '}
           <section className={'panel ai-side stack'}>
             <h2>Prospects to review</h2>
-            {chart.some(item => item.g === 'Unclassified') && <button className="link" onClick={() => insights.set('category', 'Unclassified')}>Review unclassified brands</button>}
+            {groups.has('Unclassified') && <button className="link" onClick={() => insights.set('category', 'Unclassified')}>Review unclassified brands</button>}
             {'\n        '}
             <p className={'muted'}>{'Matched brands with no previous work or recorded opportunities.'}</p>
             {'\n        '}
@@ -314,7 +303,7 @@ const { analyticsPage, insights } = (() => {
           {demo ? 'Sample of monitored creators only' : 'Monitored creators'} ·{' '}
           {dateLabel(dateRange(market?.latest || today, days)[0])} –{' '}
           {dateLabel(market?.latest || today)} {(market?.latest || today).slice(0, 4)}. Post counts cannot
-          establish spend. A brand appears once in its primary category.
+          establish spend. Each brand appears once under its primary category. Open a brand to see its product label.
         </p>
         {'\n    '}
         {marketTable(a)}
@@ -400,7 +389,10 @@ const { analyticsPage, insights } = (() => {
                           }}
                         >
                           {logo(x.b.id, 34)}
-                          {esc(x.b.name)}
+                          <span>
+                            {esc(x.b.name)}
+                            {!category && <span className="muted smallish" style={{ display: 'block' }}>{x.group}</span>}
+                          </span>
                         </button>
                       </td>
                       {'\n        '}
