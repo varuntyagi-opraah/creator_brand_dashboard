@@ -6,6 +6,8 @@ import {
   demo,
   market,
   defaultDays,
+  initialDays,
+  initialPlatform,
   periodOptions,
   periodLabel,
   S,
@@ -20,7 +22,9 @@ import {
   C,
 } from './data.js';
 import { elements, flags, modal, Select, closeModal, ic, asset, drawer } from './ui.jsx';
-import { esc, refresh, logo, dateLabel, face, go, canList, canSell } from './core.jsx';
+import { Out } from './outreach.jsx';
+import { useOutreachServices } from '../lib/outreach-services.js';
+import { periodRange, esc, refresh, logo, dateLabel, face, go, canList, canSell } from './core.jsx';
 import { openCreator, saveList, compareCreators, newDeal } from './roster.jsx';
 // A review keeps the table state intact, including its date and platform.
 const baseFilters = () => ({
@@ -34,7 +38,7 @@ const baseFilters = () => ({
   sort: 'posts',
   desc: true,
 });
-let F = baseFilters(),
+let F = { ...baseFilters(), days: initialDays, platform: initialPlatform },
   brandScrollTop = 0,
   picks = {},
   compared = [],
@@ -57,6 +61,7 @@ function stat(b) {
     r,
     posts: r.length,
     count: accountCount(r),
+    change: r.length - p.filter(post => post.ago >= F.days && post.ago < 2 * F.days).length,
     ago: r[0]?.ago ?? 99,
   };
 }
@@ -96,6 +101,8 @@ function filterBrands() {
     ordering = [
       ['posts-desc', 'Most ad posts'],
       ['posts-asc', 'Fewest ad posts'],
+      ['count-desc', 'Most distinct creators'],
+      ['count-asc', 'Fewest distinct creators'],
       ['fit-desc', 'Most eligible matches'],
       ['fit-asc', 'Fewest eligible matches'],
       ['name-asc', 'Brand name, A to Z'],
@@ -178,7 +185,7 @@ function discovery() {
     <section className={'market'} aria-label={'Brand opportunities'}>
       {'\n '}
       <div className={'between market-title'}>
-        <h1>{'Brand opportunities'}</h1>
+        <div><h1>Brand opportunities</h1><p className="smallish muted">{periodRange(F.days)}</p></div>
         <label className={'market-date'}>
           {ic('calendar-days', 23)}
           <Select
@@ -460,7 +467,7 @@ function BrandTable({ list }) {
   );
 }
 const BrandLine = memo(function BrandLine({ row, index, measure }) {
-  const { b, r, posts, count, rel } = row;
+  const { b, r, posts, count, rel, change } = row;
   const cs = matches(b.id),
     fit = cs.length,
     open = () => openBrand(b.id);
@@ -519,6 +526,10 @@ const BrandLine = memo(function BrandLine({ row, index, measure }) {
             {posts === 1 ? 'post' : 'posts'}
           </span>
         </button>
+        <div className="ad-summary">
+          <span>{count} creator{count === 1 ? '' : 's'} · {dateLabel(r[0].date)}</span>
+          {F.days !== defaultDays && <span>{change > 0 ? '+' : ''}{change} vs prior {F.days}d</span>}
+        </div>
       </td>
       {'\n '}
       <td className={'fit-cell'}>
@@ -596,10 +607,11 @@ function coverage() {
     </div>,
   );
 }
-function emptyMatch() {
+function emptyMatch(id) {
   return (
     <div className={'empty'}>
-      <h3>{'No eligible matches'}</h3>
+      <h3>No eligible matches for {B(id).name}</h3>
+      <p className="smallish muted">{periodRange(F.days)}</p>
       <p>{'Review the format or explore the full roster.'}</p>
       <button
         className={'btn'}
@@ -607,7 +619,7 @@ function emptyMatch() {
           marginTop: '15px',
         }}
         onClick={(event) => {
-          go('creators');
+          go('creators', id);
         }}
       >
         {'Browse creators'}
@@ -677,9 +689,9 @@ function pickFooter(id) {
       )}
       <button
         className={'btn'}
-        title={!demo && n > 1 ? 'Compare selected creators' : 'Compare eligible matches'}
+        title={'Compare two or three selected creators'}
         onClick={(event) => {
-          compareCreators(!demo && n > 1 ? selection(id) : matches(id).map((c) => c.id), id);
+          compareCreators(selection(id), id);
         }}
       >
         {ic('columns-2', 16)}
@@ -704,13 +716,16 @@ function postPreview(id, i, full = false) {
         <ResearchMediaPreview key={a.url} post={a} />
         <div>
           <h2>{a.name}</h2>
-          <p>
-            {a.platform} · {dateLabel(a.date)} · {a.views} {a.metricLabel}
-          </p>
+          <p>{a.platform} · {dateLabel(a.date)} · {a.views} {a.metricLabel}</p>
         </div>
         <p className="muted">
-          {a.tier} · {a.evidence || a.detail || a.reason}
+          {B(id).name} · {a.evidence || a.detail || a.reason}
+          {a.brand?.includes(';') && <span> · Brands named in this post {a.brand.split(';').join(', ')}</span>}
         </p>
+        <details className="smallish">
+          <summary>Evidence details</summary>
+          <p>{a.tier} · {a.reason || a.detail || 'Disclosed collaboration'}</p>
+        </details>
         <div className="between wrap">
           <button className="btn" disabled={!i} onClick={() => postPreview(id, i - 1, full)}>
             Previous
@@ -776,10 +791,7 @@ function allPosts(id, full = false) {
     B(id).name + ' · Ad posts',
     <>
       <p className={'muted'}>
-        {r.length}
-        {' posts · '}
-        {accountCount(r)}
-        {' creators · '}
+        {r.length} {r.length === 1 ? 'post' : 'posts'} · {accountCount(r)} {accountCount(r) === 1 ? 'creator' : 'creators'} ·{' '}
         {full && !demo && r[0]?.ago >= defaultDays ? 'All dates' : periodLabel(full ? defaultDays : F.days)}
       </p>
       {elements(
@@ -879,12 +891,21 @@ function outreachLink(b) {
   const params = new URLSearchParams({ view: 'research', brand: b.key, days: F.days });
   if (F.platform !== 'All platforms') params.set('platform', F.platform);
   const chosen = selection(b.id);
-  if (chosen.length === 1) params.set('creator', C(chosen[0]).originalName);
+  for (const cid of chosen) params.append('creatorId', cid);
   return '?' + params + '#directory';
+}
+function OutreachEntry({ brand }) {
+  const { status } = useOutreachServices();
+  const available = status?.aiAvailable || status?.gmailAvailable;
+  return <a className="btn" href={outreachLink(brand)}>
+    {available ? 'AI & Gmail outreach' : 'Manual draft only'}
+  </a>;
 }
 function brandPage(b) {
   market?.setWindow(F.days, F.platform);
-  const list = matches(b.id);
+  const matched = matches(b.id);
+  const manual = selection(b.id).filter(id => !matched.some(c => c.id === id) && !conflict(b.id, id)).map(C).filter(Boolean);
+  const list = [...matched, ...manual];
   const s = stat(b),
     hasPosts = s.r.length > 0,
     all = !hasPosts,
@@ -896,11 +917,12 @@ function brandPage(b) {
       <button
         className={'row review-back'}
         onClick={(event) => {
+          if (history.state?.fromInsights) return history.back();
           go('discover');
         }}
       >
         {ic('chevron-left', 17)}
-        {' Brand opportunities'}
+        {history.state?.fromInsights ? ' Insights' : ' Brand opportunities'}
       </button>
       {'\n '}
       <div className={'pagehead review-title'}>
@@ -912,24 +934,30 @@ function brandPage(b) {
               {b.category}
               {' · '}
               {brandRelation(b)}
+              {b.collaborations?.length > 0 && ' · Last creator partnership ' + dateLabel(b.collaborations.map(p => p.date).sort().at(-1))}
             </p>
+            <p className="muted smallish">{periodRange(F.days)}</p>
           </div>
         </div>
         {'\n '}
         {!demo && b.id !== 'samsung' && canSell() && (
-          <a className="btn" href={outreachLink(b)}>
-            AI &amp; Gmail outreach
-          </a>
+          <OutreachEntry brand={b} />
         )}
+        {liveDeals(b.id).map(deal => (
+          <div key={deal.id}>
+            <button className="btn dark" onClick={() => go('deal', deal.id, 'overview')}>Open opportunity</button>
+            <p className="smallish">{deal.title} · {deal.owner} · {deal.due ? 'Due ' + dateLabel(deal.due) : 'No follow-up set'}</p>
+          </div>
+        ))}
         {canSell() ? (
           <button
-            className={'btn dark'}
+            className={liveDeals(b.id).length ? 'btn' : 'btn dark'}
             onClick={(event) => {
               newDeal(b.id, selection(b.id));
             }}
           >
             {ic('plus')}
-            {' New opportunity'}
+            {liveDeals(b.id).length ? ' New campaign' : ' New opportunity'}
           </button>
         ) : (
           ''
@@ -1055,8 +1083,22 @@ function brandPage(b) {
             </button>
           </div>
           <p className="muted" style={{ marginTop: '7px' }}>{b.angle}</p>
+          {canSell() && matched.length > 0 && <div className="between wrap">
+            <span className="smallish muted">Confirm the brand and selected creators after reviewing the evidence.</span>
+            <button className="link smallish" disabled={!matched.some(c => selection(b.id).includes(c.id))} onClick={() => {
+              S.pitchReviews ??= {};
+              S.pitchReviews[b.id] = matched.filter(c => selection(b.id).includes(c.id)).map(c => c.id);
+              refresh();
+            }}>Confirm brand and matches</button>
+            {!liveDeals(b.id).length && <button className="link smallish" onClick={() => Out.edit('', '', b.id)}>Add contact</button>}
+            {S.contacts.filter(k => k.brand === b.id).map(k => <button className="link smallish" key={k.id}
+              onClick={() => Out.edit('', k.id, b.id)}>{k.name} · {k.status}</button>)}
+            {S.pitchReviews?.[b.id]?.length > 0 &&
+              <span className="smallish">Reviewed · {S.pitchReviews[b.id].map(id => C(id)?.name).join(', ')}</span>}
+          </div>}
           <div className="pitch-list" role="region" aria-label="Creators to pitch" tabIndex={0}>
-            {list.length ? elements(list.map((c) => matchRow(b.id, c, true))) : emptyMatch()}
+            {!matched.length && emptyMatch(b.id)}
+            {elements(list.map(c => matchRow(b.id, c, true)))}
             {locked.length ? (
               <div className={'restrictions'}>
                 {elements(locked.map((cid) => matchRow(b.id, C(cid), true)))}

@@ -24,7 +24,7 @@ export default function Summary({ S, B, act }) {
     <section id="summary">
       <div className="intro">
         <div className="eyebrow" id="eyebrow">{`Sponsor research · Top 50 creators${S.platform === 'all' ? ' · Instagram and YouTube' : ' · ' + PLAT[S.platform]}`}</div>
-        <h1>Which brands are spending on top creators</h1>
+        <h1>Observed promotions across 50 creators</h1>
         {/* The cards below carry the counts; these lines only say what the cards don't, so nothing is said twice. */}
         <ul className="tldr" id="tldr" aria-label="Key findings">
           {top ? <li><span className="tl-text"><b>{top.name}</b>{` works with the most creators (${top.nC})`}{next.length ? `, then ${listText(next)}.` : '.'}</span></li> : null}

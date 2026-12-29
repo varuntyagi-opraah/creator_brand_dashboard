@@ -5,6 +5,10 @@ import { recommendCreators } from './creator-recommendations.js';
 const normalized = name => name.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
 const historyByBrand = new Map(portfolio.partners.map(name => [normalized(name), portfolio.history[name]]));
 export const roster = portfolio.creators;
+export function rosterId(person) {
+  const handle = person.instagram?.split('/').filter(Boolean).at(-1)?.toLowerCase();
+  return encodeURIComponent(handle || person.youtube || person.name);
+}
 export const researchStart = '2026-04-01';
 
 export function researchDays(end) {
@@ -27,6 +31,10 @@ function mediaKey(post) {
   return match ? post.platform + '/' + match[1] : post.url;
 }
 
+export function needsBrandReview(name) {
+  return /^(?:multi-brand\s*-|scrap collection service$|unnamed|unknown brand)|\b(?:multi-brand routine|not a product demo|first-paid-collab announcement)\b/i.test(name.trim());
+}
+
 export function indexPromotions(posts, brands, rosterEvidence = []) {
   const catalog = new Map();
   const brandNames = new Map();
@@ -42,6 +50,7 @@ export function indexPromotions(posts, brands, rosterEvidence = []) {
 
   const promotions = new Map();
   function add(id, brand, post) {
+    if (needsBrandReview(brand.name)) return;
     const key = id + '/' + mediaKey(post);
     let record = promotions.get(key);
     if (!record) {
@@ -119,6 +128,7 @@ export function dateRange(end, days) {
 }
 
 export function draftFor(brand, creator) {
+  if (needsBrandReview(brand.name)) throw new Error('Review the brand before drafting.');
   const subject = creator || 'a creator from our roster';
   const category = brand.sector ? brand.sector.toLowerCase() : 'creator';
   if (brand.past) {

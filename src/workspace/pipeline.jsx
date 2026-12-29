@@ -1,13 +1,14 @@
+import { useState } from 'react';
 import { demo, today, C, stages, logDeal, save, S, B, K, owners, D, plus, conflict } from './data.js';
 import { money, go, esc, refresh, canSell, dateLabel, logo, face, R, consumeFail, uid } from './core.jsx';
 import { ic, elements, flags, closeModal, Select, modal, toast, drawer, SectionSlot } from './ui.jsx';
 import { newDeal, editRoster, openCreator } from './roster.jsx';
-import { compose, thread, planMeeting, contactsHTML } from './outreach.jsx';
+import { compose, thread, planMeeting, contactsHTML, findContacts } from './outreach.jsx';
 import { openBrand } from './discover.jsx';
 const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
   const closed = (d) => ['Won', 'Lost'].includes(d.stage);
   const overdue = (d) => !closed(d) && d.due && d.due < today;
-  const moneyOrDash = (n) => (Number(n) > 0 ? money(Number(n)) : 'Unpriced');
+  const moneyOrDash = (n) => (n == null || n === '' ? 'Unpriced' : money(Number(n)));
   const names = (d) => (d.creators || []).map(C).filter(Boolean);
   const job = (d) => d.next || (closed(d) ? d.stage : 'Add follow-up');
   const out = (d) => Object.entries(d.outcome || {});
@@ -67,7 +68,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
   const input = (label, key, value = '', attrs = {}) => (
     <label className={'field'}>
       {label}
-      <input name={key} defaultValue={esc(value || '')} {...attrs} />
+      <input name={key} defaultValue={esc(value ?? '')} {...attrs} />
     </label>
   );
   const textarea = (label, key, value = '', hint = '', required = true) => (
@@ -100,7 +101,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
           {body}
           <p id={'p-error'} role={'alert'} hidden={true}></p>
         </div>
-        {actions(action)}
+        {action && actions(action)}
       </form>,
       w,
     );
@@ -145,7 +146,9 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
     owner: 'All owners',
     scope: 'Active',
     due: false,
+    task: '',
     view: 'Board',
+    unpriced: false,
   });
   let filters = defaults();
   const group = () =>
@@ -162,6 +165,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
         group().includes(d.stage) &&
         (filters.owner === 'All owners' || d.owner === filters.owner) &&
         (!filters.due || overdue(d)) &&
+        (!filters.task || (filters.task === 'Due today' ? !closed(d) && d.due === today : !closed(d) && d.owner === owners[0])) &&
         [B(d.brand).name, d.title, K(d.contact)?.name, d.next, d.owner]
           .join(' ')
           .toLowerCase()
@@ -204,6 +208,10 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
             {opts(['Active', 'Nurturing', 'Closed', 'All stages'], filters.scope)}
           </Select>
           {'\n        '}
+          <Select aria-label="Task filter" onChange={event => pipe.set('task', event.target.value)}>
+            <option value="" selected={!filters.task}>All tasks</option>
+            {opts(['Due today', 'My tasks'], filters.task)}
+          </Select>
           <label className={'row p-check'}>
             <input
               type={'checkbox'}
@@ -264,6 +272,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
     );
   }
   function pipelinePage() {
+    const pending = S.deals.filter(d => out(d).some(([, x]) => x.status === 'Pending'));
     return (
       <>
         <div className={'pagehead'}>
@@ -284,15 +293,37 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
               )
             : ''}
         </div>
+        {S.role === 'Talent' && <section className="panel stack">
+          <h2>Pending creator decisions</h2>
+          {pending.length ? pending.map(d => <button key={d.id} className="link" onClick={handlers(d.id)}>
+            {B(d.brand).name} · {d.title} · {out(d).filter(([, x]) => x.status === 'Pending').map(([cid]) => C(cid).name).join(', ')}
+          </button>) : <p>No pending decisions</p>}
+        </section>}
+        {S.role === 'VP' && <div className="row wrap">
+          <button className="link" onClick={() => pipe.set('due', true)}>{S.deals.filter(overdue).length} overdue</button>
+          <button className="link" onClick={() => {
+            filters = { ...defaults(), view: 'List', unpriced: true };
+            refresh();
+          }}>{S.deals.filter(d => stages.slice(0, 6).includes(d.stage) && d.value == null).length} unpriced active deals</button>
+        </div>}
         {tools()}
         <section id={'p-results'}>{results()}</section>
       </>
     );
   }
   function totals() {
-    const a = subset(),
-      v = a.reduce((t, d) => t + Number(d.value || 0), 0);
-    return `${a.length} opportunit${a.length === 1 ? 'y' : 'ies'}${v ? ' · ' + money(v) + ' total value' : ''}`;
+    const a = subset();
+    const priced = a.filter(d => d.value != null && d.value !== '');
+    const total = priced.reduce((sum, d) => sum + Number(d.value), 0);
+    const missing = a.length - priced.length;
+    return <>
+      {a.length} opportunities · {money(total)} across {priced.length} priced deals ·{' '}
+      <button className="link" aria-pressed={filters.unpriced} onClick={() => {
+        filters.unpriced = !filters.unpriced;
+        filters.view = 'List';
+        refresh();
+      }}>{filters.unpriced ? 'Show all filtered deals' : missing + ' unpriced deals'}</button>
+    </>;
   }
   function taskText(d) {
     return closed(d) ? (
@@ -301,7 +332,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
       </span>
     ) : (
       <span className={'p-trunc ' + (overdue(d) ? 'p-late' : d.due === today ? 'p-today' : '') + ''}>
-        {esc(job(d))}
+        {overdue(d) && 'Overdue · '}{esc(job(d))}
         {d.due ? ' · ' + dateLabel(d.due) : ''}
       </span>
     );
@@ -353,6 +384,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
         </div>
         {'\n      '}
         <div className={'p-title'}>{esc(d.title)}</div>
+        <p className="smallish muted">{d.owner} · {moneyOrDash(d.value)}</p>
         {'\n      '}
         <div className={'row p-contact'}>
           {ic('user-round', 15)}
@@ -371,21 +403,19 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
     );
   }
   function results() {
-    const a = subset();
+    const a = subset().filter(d => !filters.unpriced || d.value == null || d.value === '');
     if (!a.length)
       return (
         <div className={'empty'}>
-          <h3>{'No opportunities here'}</h3>
+          <h3>{!demo && !S.deals.length ? 'No records in this browser' : 'No opportunities here'}</h3>
           <p
             style={{
               margin: '10px 0 20px',
             }}
           >
-            {'Try another stage or remove the filters.'}
+            {S.deals.length ? 'Try another stage or remove the filters.' : 'Create an opportunity to start tracking a campaign.'}
           </p>
-          {cta('See all opportunities', (event) => {
-            pipe.clear();
-          })}
+          {S.deals.length ? cta('See all opportunities', pipe.clear) : canSell() && cta('Create first opportunity', () => newDeal())}
         </div>
       );
     if (filters.view === 'List')
@@ -476,10 +506,16 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
     },
     set(key, value) {
       filters[key] = value;
+      if ((key === 'due' || key === 'task') && value) {
+        filters.scope = 'All stages';
+        filters.view = 'List';
+      }
+      filters.unpriced = false;
       refresh();
     },
     search(value) {
       filters.q = value;
+      filters.unpriced = false;
       refresh();
     },
     pan(dir) {
@@ -688,7 +724,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
           return 'There is already an open opportunity with this name for the brand.';
         if (d.proposal && !Number(v.value)) return 'Enter a positive value for this proposal.';
         Object.assign(d, v, {
-          value: Number(v.value),
+          value: v.value === '' ? null : Number(v.value),
         });
         update(d, `Opportunity updated · ${d.owner} · ${moneyOrDash(d.value)}`, 'Changes saved');
       },
@@ -1054,36 +1090,42 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
       won ? 620 : 545,
     );
   }
+  function DecisionFields({ creator, amount, recognized }) {
+    const [response, setResponse] = useState('');
+    const increase = response === 'Accepted' ? Number(amount) : 0;
+    return <>
+      <div className="between">
+        <span className="row bold">{face(creator.face, 40)}{creator.name}</span>
+        <strong>{money(amount)}</strong>
+      </div>
+      <label className="field">
+        Response
+        <select name="status" required value={response} onChange={event => setResponse(event.target.value)}>
+          <option value="">Choose a response</option>
+          <option>Accepted</option>
+          <option>Declined</option>
+        </select>
+      </label>
+      {textarea('Confirmation or reason', 'confirmation', '', 'Record the source of the response.')}
+      <p aria-live="polite">Recognised revenue {money(recognized)} → {money(recognized + increase)}
+        {increase > 0 ? ' (+' + money(increase) + ')' : ' (no change)'}</p>
+      <div className="actions">
+        {cta('Cancel', closeModal)}
+        <button className="btn primary" type="submit" disabled={!response}>Record decision</button>
+      </div>
+    </>;
+  }
   function decision(id, cid) {
     const d = D(id),
       c = C(cid);
     if (!(canSell() || S.role === 'Talent') || d.outcome[cid].status !== 'Pending') return;
     form(
       'Creator decision',
-      <>
-        {
-          <>
-            {
-              <>
-                {
-                  <div className={'between'}>
-                    <span className={'row bold'}>
-                      {face(c.face, 40)}
-                      {esc(c.name)}
-                    </span>
-                    <strong>{money(d.outcome[cid].amount)}</strong>
-                  </div>
-                }
-                {choose('Response', 'status', ['Accepted', 'Declined'])}
-              </>
-            }
-            {textarea('Confirmation or reason', 'confirmation', '', 'Record the source of the response.')}
-          </>
-        }
-        {block('Only accepted work contributes to revenue.')}
-      </>,
-      'Record decision',
+      <DecisionFields creator={c} amount={d.outcome[cid].amount} recognized={Number(d.recognized || 0)} />,
+      null,
       (v) => {
+        if (!['Accepted', 'Declined'].includes(v.status) || d.outcome[cid].status !== 'Pending')
+          return 'Choose a response for a pending creator.';
         Object.assign(d.outcome[cid], v);
         d.recognized = conf(d).reduce((a, [, x]) => a + Number(x.amount), 0);
         update(d, `${c.name} · ${v.status} · ${v.confirmation}`, 'Creator decision saved');
@@ -1118,7 +1160,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
                         : 'The handoff includes accepted creators. Pending or declined work stays here.'}
                     </p>
                     {elements(
-                      fresh.map(([cid, x]) => (
+                      eligible.map(([cid, x]) => (
                         <div className={'between'}>
                           <span className={'row'}>
                             {face(C(cid).face, 32)}
@@ -1130,6 +1172,9 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
                     )}
                   </>
                 }
+                {out(d).some(([, x]) => x.status === 'Pending') && <p className="muted">
+                  Pending · {out(d).filter(([, x]) => x.status === 'Pending').map(([cid]) => C(cid).name).join(', ')}
+                </p>}
                 {input('Campaign start', 'start', d.campaign?.start || plus(7), {
                   type: 'date',
                   min: today,
@@ -1289,7 +1334,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
           {'\n      '}
           {canSell() && fresh.length
             ? cta(
-                d.campaign ? 'Update campaign' : 'Create campaign',
+                (d.campaign ? 'Update campaign' : 'Create campaign') + ' · ' + conf(d).length + ' accepted',
                 (event) => {
                   pipe.handoff(d.id);
                 },
@@ -1392,7 +1437,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
             {'\n      '}
             {msgs && canSell()
               ? cta(
-                  'Email thread',
+                  'Email thread · ' + dateLabel(S.messages.filter(m => m.deal === d.id).at(-1)?.date),
                   (event) => {
                     thread(d.id);
                   },
@@ -1414,6 +1459,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
           </div>
         </div>
         {'\n      '}
+        <p className="muted smallish">Notes and stage changes. Email messages appear in the thread.</p>
         <div className={'p-history'}>
           {elements(
             (compact ? logs.slice(0, 4) : logs).map((x) => (
@@ -1446,6 +1492,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
               {Number.isInteger(c.face) ? face(c.face, 44) : showOwner(c.name)}
               <div>
                 <strong>{esc(c.name)}</strong>
+                {['Opted out', 'Bounced'].includes(c.status) && <span className="tag bad">Unavailable · {c.status}</span>}
                 <p className={'muted'}>{esc(c.role)}</p>
               </div>
             </div>
@@ -1467,7 +1514,9 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
                 'dark',
                 'mail',
               )
-            : cta(c ? 'Review contact' : 'Find decision-makers', handlers(d.id, 'contacts'), 'dark', 'users')
+            : ['Opted out', 'Bounced'].includes(c?.status)
+              ? cta('Find alternate', () => findContacts(d.id), 'dark', 'users')
+              : cta(c ? 'Review contact' : 'Find decision-makers', handlers(d.id, 'contacts'), 'dark', 'users')
           : ''}
       </section>
     );
@@ -1498,6 +1547,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
           )}
         </div>
         {'\n      '}
+        {active && overdue(d) && c?.status === 'Verified' && c.email && cta('Follow up', () => compose(d.id, c.id), 'primary', 'mail')}
         {d.meeting ? (
           <div className={'p-note'}>
             {ic('clock')}
@@ -1517,7 +1567,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
         <div className={'row wrap'}>
           {active && d.next
             ? cta(
-                'Done',
+                'Complete task',
                 (event) => {
                   pipe.completeTask(d.id);
                 },
@@ -1528,7 +1578,7 @@ const { pipelinePage, dealPage, openDeal, changeStage, pipe } = (() => {
           {'\n      '}
           {active && typeof planMeeting === 'function'
             ? cta(
-                d.meeting ? 'Edit meeting' : 'Schedule meeting',
+                d.meeting ? 'Edit meeting' : 'Log meeting',
                 (event) => {
                   planMeeting(d.id);
                 },

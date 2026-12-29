@@ -7,10 +7,10 @@ export async function outreachRequest(path, data) {
   };
   let response;
   try { response = await fetch('/api/outreach/' + path, options); }
-  catch { throw new Error('The local outreach service is unavailable.'); }
+  catch { throw new Error('Outreach services are unavailable. You can copy a manual draft or retry.'); }
   let value;
   try { value = await response.json(); }
-  catch { throw new Error('Restart the local dashboard server to enable outreach services.'); }
+  catch { throw new Error('AI and Gmail are unavailable here. Copy a manual draft or contact your workspace administrator.'); }
   if (!response.ok) {
     const error = new Error(value.error || 'Outreach request failed.');
     error.status = response.status;

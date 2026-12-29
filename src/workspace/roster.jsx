@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { FitScore } from '../components/ui.jsx';
-import { compared, options, openBrand, picks, selection, liveDeals } from './discover.jsx';
+import { F, compared, options, openBrand, picks, selection, liveDeals } from './discover.jsx';
 import { CreatorEmails } from './creator-emails.jsx';
 import {
   flags,
@@ -12,7 +12,7 @@ import {
   closeModal,
   modal,
 } from './ui.jsx';
-import { esc, refresh, face, money, logo, canList, uid, canSell, go, render } from './core.jsx';
+import { periodRange, R, dateLabel, esc, refresh, face, money, logo, canList, uid, canSell, go, render } from './core.jsx';
 import {
   demo,
   creators,
@@ -24,23 +24,28 @@ import {
   S,
   save,
   D,
+  K,
   logDeal,
   owners,
   today,
   plus,
 } from './data.js';
 import { openDeal } from './pipeline.jsx';
-let creatorFilter = {
-  q: '',
-  cat: 'All niches',
-  net: 'All platforms',
-};
+const roleFilters = new Map();
+let creatorFilter;
 function creatorPage() {
+  if (!roleFilters.has(S.role)) roleFilters.set(S.role, { q: '', cat: 'All niches', net: 'All platforms' });
+  creatorFilter = roleFilters.get(S.role);
+  const target = B(R.id);
   return (
     <>
       <div className={'pagehead'}>
         <div>
-          <h1>{'Exclusive creators'}</h1>
+          <h1>Exclusive creators</h1>
+          <p>{S.role} · {creatorFilter.q || 'All creators'} · {creatorFilter.cat} · {creatorFilter.net}</p>
+          {target && <button className="link" onClick={() => openBrand(target.id)}>
+            Back to {target.name} · {periodRange(F.days)}
+          </button>}
           <p>
             {demo
               ? 'Explore the sample roster and compare up to three creators.'
@@ -74,6 +79,7 @@ function creatorPage() {
             type={'search'}
             placeholder={demo ? 'Search by name or language' : 'Search by name or niche'}
             aria-label={demo ? 'Search by name or language' : 'Search by name or niche'}
+            key={S.role}
             defaultValue={esc(creatorFilter.q)}
             onInput={(event) => {
               creatorFilter.q = event.currentTarget.value;
@@ -122,7 +128,7 @@ function directory() {
             <div className={'between'}>
               <button
                 onClick={(event) => {
-                  openCreator(c.id);
+                  openCreator(c.id, R.id);
                 }}
                 className={'row'}
               >
@@ -144,13 +150,11 @@ function directory() {
             <p className={'cdesc'}>{c.idea}</p>
             <div className={'stats3'}>{creatorStats(c)}</div>
             <div className={'between'}>
-              <span className={'row smallish'}>
-                {ic(c.platforms?.length > 1 ? 'layers' : c.platform.toLowerCase(), 17)} {c.platform}
-              </span>
+              <span className="smallish">{demo ? c.platform : c.past[0] ? 'Past partner · ' + c.past[0] : 'No past partners listed'}</span>
               <button
                 className={'btn sm'}
                 onClick={(event) => {
-                  openCreator(c.id);
+                  openCreator(c.id, R.id);
                 }}
               >
                 {'View profile'}
@@ -166,11 +170,8 @@ function directory() {
       <button
         className={'link'}
         onClick={(event) => {
-          creatorFilter = {
-            q: '',
-            cat: 'All niches',
-            net: 'All platforms',
-          };
+          Object.assign(creatorFilter, { q: '', cat: 'All niches', net: 'All platforms' });
+          document.querySelector('.d-filter input').value = '';
           refresh();
         }}
       >
@@ -218,6 +219,7 @@ function creatorStats(c) {
   );
 }
 function BrandOpportunities({ creator, targets, bid }) {
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(() => S.creatorOutreach?.[creator.id]?.selected ?? []);
   const choices = targets.filter((brand) => selected.includes(brand.id));
   const canPitch = !demo && canSell();
@@ -233,11 +235,17 @@ function BrandOpportunities({ creator, targets, bid }) {
   return (
     <>
       <h3 id="creator-brands">Brand opportunities</h3>
+      {canPitch && choices.length > 0 && <div className="row wrap selected-brands" aria-label="Selected brands">
+        {choices.map(brand => <button key={brand.id} className="tag" onClick={() => toggle(brand.id)}
+          aria-label={'Remove ' + brand.name}>{brand.name} {ic('x', 12)}</button>)}
+      </div>}
       {canPitch && targets.length > 0 && (
         <p className="muted smallish">Select brands to draft emails. Use the arrow to open a brand page.</p>
       )}
+      {targets.length > 5 && <input type="search" aria-label="Search brand opportunities" placeholder="Search brands…"
+        value={search} onChange={event => setSearch(event.target.value)} />}
       <div className="pitch-list" role="region" aria-labelledby="creator-brands" tabIndex={0}>
-        {targets.map((brand) => {
+        {targets.filter(brand => brand.name.toLowerCase().includes(search.trim().toLowerCase())).map((brand) => {
           const restriction = conflict(brand.id, creator.id);
           const checked = selected.includes(brand.id);
           const match = brand.recommendations?.get(creator.id);
@@ -361,11 +369,16 @@ function openCreator(id, bid = '') {
           <span className="muted">Category</span>
           <b>{c.focus}</b>
         </div>
+        {bid && !demo && B(bid).recommendations.get(c.id)?.proofs.slice(0, 1).map(proof =>
+          <a className="link" key={proof.url} href={proof.url} target="_blank" rel="noreferrer">
+            {proof.brand} · {dateLabel(proof.date)} {ic('external-link', 14)}
+          </a>)}
         <PastPartners key={c.id} partners={c.past} />
         <div className="between">
           <span className="muted">Indicative rate · internal</span>
-          <b>{c.rate ? money(c.rate) : '—'}</b>
+          <b>{c.rate ? money(c.rate) : 'Unknown'}</b>
         </div>
+        {!demo && <p className="smallish muted">Audience and availability unknown · Verify with Talent</p>}
       </div>
       <BrandOpportunities creator={c} targets={targets} bid={bid} />
       {bid && canList() && !conflict(bid, id) ? (
@@ -374,11 +387,12 @@ function openCreator(id, bid = '') {
           onClick={(event) => {
             picks[bid] = [...new Set([...selection(bid), id])];
             closeModal();
+            if (R.page === 'creators' && R.id === bid) return openBrand(bid);
             refresh();
             saveList(bid);
           }}
         >
-          {'Shortlist for '}
+          {R.page === 'creators' && R.id === bid ? 'Select for ' : 'Shortlist for '}
           {B(bid).name}
         </button>
       ) : (
@@ -390,7 +404,7 @@ function openCreator(id, bid = '') {
 }
 function compareCreators(ids, bid = '') {
   let a = ids.map(C).filter(Boolean);
-  if (!a.length) return;
+  if (a.length < 2 || a.length > 3) return toast('Select two or three creators to compare.');
   modal(
     'Compare creators',
     <>
@@ -431,10 +445,10 @@ function compareCreators(ids, bid = '') {
                 idea: 'Pitch angle',
               }).map(([k, v]) => (
                 <tr>
-                  <td className={'muted'}>{v}</td>
+                  <th scope="row" className="muted">{v}</th>
                   {elements(
                     a.map((c) => (
-                      <td>
+                      <td data-attribute={v} data-creator={c.name}>
                         {k === 'rate'
                           ? c[k]
                             ? money(c[k])
@@ -454,7 +468,7 @@ function compareCreators(ids, bid = '') {
               <td></td>
               {elements(
                 a.map((c) => (
-                  <td>
+                  <td data-creator={c.name}>
                     <button
                       className={'link'}
                       onClick={(event) => {
@@ -784,7 +798,7 @@ function editRoster(id, lid = '') {
         {B(d.brand).name}
         {' · '}
         {esc(d.title)}
-        {'. Changing creators will clear unsent drafts.'}
+        {'. Review the changes before saving.'}
       </p>
       <RosterChoices bid={d.brand} ids={lid ? S.lists.find((l) => l.id === lid).creators : d.creators} />
       <div className={'actions'}>
@@ -799,18 +813,39 @@ function updateRoster(e, id, lid = '') {
     a = new FormData(e.target).getAll('roster');
   if (!a.length) return toast('Select at least one creator.');
   const list = S.lists.find((item) => item.id === lid);
-  if (list && list.brand === d.brand && sameCreators(a, list.creators)) d.shortlistId = list.id;
+  const linkList = () => {
+    if (list && list.brand === d.brand && sameCreators(a, list.creators)) d.shortlistId = list.id;
+  };
   if (sameCreators(a, d.creators)) {
+    linkList();
     save();
     closeModal();
     toast('Shortlist unchanged');
     return;
   }
-  d.creators = a;
-  S.drafts = S.drafts.filter((x) => x.deal !== id);
-  logDeal(d, 'Shortlist updated · ' + a.map((s) => C(s).name).join(', '));
-  openDeal(id, 'shortlist');
-  toast('Creators updated');
+  const drafts = S.drafts.filter(x => x.deal === id);
+  const names = ids => ids.map(cid => C(cid)?.name || cid).join(', ') || 'None';
+  const apply = () => {
+    linkList();
+    d.creators = a;
+    S.drafts = S.drafts.filter(x => x.deal !== id);
+    logDeal(d, 'Shortlist updated · ' + names(a));
+    openDeal(id, 'shortlist');
+    toast('Creators updated');
+  };
+  if (!drafts.length) return apply();
+  const copy = drafts.map(x => [K(x.contact)?.name, x.email, x.subject, x.body, names(x.roster || [])].join('\n')).join('\n\n');
+  modal('Review shortlist changes', <div className="stack">
+    <p>Adding {names(a.filter(cid => !d.creators.includes(cid)))}</p>
+    <p>Removing {names(d.creators.filter(cid => !a.includes(cid)))}</p>
+    <p>Updating this shortlist will remove these unsent drafts.</p>
+    {drafts.map(x => <p key={x.contact}>{K(x.contact)?.name || x.email} · {x.subject}</p>)}
+    <div className="actions wrap">
+      <button className="btn" onClick={closeModal}>Cancel</button>
+      <a className="btn" download="opraah-drafts.txt" href={'data:text/plain;charset=utf-8,' + encodeURIComponent(copy)}>Save a copy</a>
+      <button className="btn primary" onClick={apply}>Update creators</button>
+    </div>
+  </div>);
 }
 function listsPage() {
   return (
@@ -841,8 +876,10 @@ function listsPage() {
       )}
       <div className={'grid3'}>
         {elements(
-          S.lists.map((l) => (
-            <div className={'panel stack'}>
+          S.lists.map((l) => {
+            const deal = shortlistDeal(l);
+            return (
+            <div key={l.id} className={'panel stack'}>
               <div className={'row'}>
                 {logo(l.brand, 44)}
                 <div className={'min'}>
@@ -861,6 +898,9 @@ function listsPage() {
                   </p>
                 </div>
               </div>
+              {deal && <p className="smallish muted">
+                {deal.title} · {deal.owner} · Updated {dateLabel(deal.log?.at(-1)?.date)}
+              </p>}
               <div>
                 {elements(
                   l.creators.map((id) => (
@@ -907,7 +947,8 @@ function listsPage() {
                 <ShortlistActions list={l} compact />
               </div>
             </div>
-          )),
+            );
+          }),
         )}
       </div>
     </>
@@ -920,54 +961,53 @@ function dealFromList(lid) {
   if (deal) return openDeal(deal.id);
   newDeal(list.brand, list.creators, list.title, { shortlistId: lid });
 }
-function switchDealBrand(select) {
+function switchDealBrand(select, bid) {
   const form = new FormData(select.form);
   const shared = {
     owner: form.get('owner'),
     value: form.get('value'),
     due: form.get('due'),
   };
-  newDeal(select.value, [], '', shared);
+  newDeal(bid, [], form.get('title'), shared);
 }
 function newDeal(bid = '', ids = [], title = '', shared = {}) {
   if (!canSell()) return;
-  bid = bid || brands[0].id;
+  const brand = B(bid);
+  const candidates = brands.slice().sort((a, b) => a.name.localeCompare(b.name));
   modal(
     'New opportunity',
     <form
-      className={'stack'}
+      className="stack deal-form"
       onSubmit={(event) => {
-        createDeal(event, shared.shortlistId);
+        createDeal(event, shared.shortlistId, bid);
       }}
     >
       {'\n '}
       <div className={'twocol'}>
         <label className={'field'}>
           {'Brand'}
-          <Select
-            name={'brand'}
-            onChange={(event) => {
-              switchDealBrand(event.currentTarget);
-            }}
-          >
-            {elements(
-              brands.map((b) => (
-                <option value={b.id} {...flags(b.id === bid ? 'selected' : '')}>
-                  {b.name}
-                </option>
-              )),
-            )}
-          </Select>
+          <input type="search" list="deal-brands" name="brand" autoComplete="off" required
+            placeholder="Search brands…" defaultValue={brand?.name ?? ''}
+            onChange={event => {
+              const match = candidates.find(b => b.name.toLowerCase() === event.target.value.trim().toLowerCase());
+              if (match && match.id !== bid) switchDealBrand(event.currentTarget, match.id);
+            }} />
+          <datalist id="deal-brands">
+            {candidates.map(b => <option key={b.id} value={b.name} />)}
+          </datalist>
         </label>
         <label className={'field'}>
           {'Owner'}
-          <Select name={'owner'}>{options(owners, shared.owner ?? owners[0])}</Select>
+          <Select name="owner" required>
+            <option value="" selected={!shared.owner}>Choose owner</option>
+            {options(owners, shared.owner)}
+          </Select>
         </label>
       </div>
       {'\n '}
       <label className={'field'}>
         {'Campaign or product'}
-        <input name={'title'} required={true} maxLength={'80'} defaultValue={esc(title || B(bid).product)} />
+        <input name={'title'} required={true} maxLength={'80'} defaultValue={esc(title)} placeholder="Name this campaign" />
       </label>
       {'\n '}
       {liveDeals(bid).length ? (
@@ -1001,7 +1041,7 @@ function newDeal(bid = '', ids = [], title = '', shared = {}) {
           <input
             name={'value'}
             type={'number'}
-            min={'1'}
+            min={'0'}
             max={'10000000000'}
             defaultValue={esc(shared.value ?? '')}
             placeholder={'Optional'}
@@ -1019,7 +1059,7 @@ function newDeal(bid = '', ids = [], title = '', shared = {}) {
         </label>
       </div>
       {'\n '}
-      <RosterChoices bid={bid} ids={ids} />
+      {brand && <RosterChoices bid={bid} ids={ids} />}
       <p className={'muted smallish'}>{'You can add creators later. Next, find a decision-maker.'}</p>
       {'\n '}
       <div
@@ -1043,12 +1083,13 @@ function newDeal(bid = '', ids = [], title = '', shared = {}) {
     610,
   );
 }
-function createDeal(e, shortlistId) {
+function createDeal(e, shortlistId, bid) {
   e.preventDefault();
   if (!canSell()) return;
   let f = new FormData(e.target),
-    brand = f.get('brand'),
-    title = f.get('title').trim();
+    brand = brands.find(b => b.name.toLowerCase() === f.get('brand').trim().toLowerCase())?.id;
+  if (brand !== bid || !brand || !f.get('owner')) return toast('Choose a listed brand and an owner.');
+  const title = f.get('title').trim();
   if (!title) return toast('Enter a campaign or product.');
   const list = S.lists.find((item) => item.id === shortlistId && item.brand === brand);
   const existing = list && shortlistDeal(list);
@@ -1061,7 +1102,7 @@ function createDeal(e, shortlistId) {
     ...(list && { shortlistId: list.id }),
     title,
     owner: f.get('owner'),
-    value: +f.get('value'),
+    value: f.get('value') === '' ? null : Number(f.get('value')),
     stage: 'Qualified',
     contact: '',
     creators: f.getAll('roster'),

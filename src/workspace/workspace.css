@@ -1302,3 +1302,72 @@ main .btn:not(.primary, .dark, .ghost) {
   background: var(--ink);
   border-color: var(--ink);
 }
+
+.ad-summary {
+  display: grid;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.comparetable {
+  table-layout: fixed;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.comparetable tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+}
+@media (max-width: 650px) {
+  .comparetable, .comparetable tbody, .comparetable tr, .comparetable td, .comparetable th {
+    display: block;
+    min-width: 0;
+  }
+  .comparetable thead { display: none; }
+  .comparetable tbody th { font-weight: 700; }
+  .comparetable td[data-creator]::before {
+    display: block;
+    content: attr(data-creator);
+    font-weight: 600;
+  }
+  .comparetable td:empty { display: none; }
+  .crumb:has(.tag) > span { display: none; }
+  .crumb .tag { white-space: nowrap; }
+}
+@container content (max-width: 800px) {
+  .ad-summary { text-align: right; }
+}
+
+.selected-brands {
+  max-height: 84px;
+  overflow-y: auto;
+}
+.deal-form > .actions, #p-form > .actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding-block: 12px;
+  z-index: 1;
+}
+
+.ai-controls { margin-block: 12px; }
+.ai-controls input { flex: 1; min-width: 150px; }
+#ai-report { scroll-margin-top: calc(var(--mast) + 12px); }
+@media (max-width: 650px) {
+  .ai-report .table.market-report, .market-report tbody { display: block; min-width: 0; }
+  .market-report thead { display: none; }
+  .market-report tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--line);
+    padding-block: 10px;
+  }
+  .market-report td:first-child, .market-report td:nth-child(4) { grid-column: 1 / -1; }
+  .market-report td:last-child, .market-report .ai-portraits { display: none; }
+  .market-report td:nth-child(2)::before { content: 'Ad posts '; }
+  .market-report td:nth-child(3)::before { content: 'Creators '; }
+  .market-report td:nth-child(5)::before { content: 'Matches '; }
+  .market-report td:nth-child(6)::before { content: 'Open deals '; }
+  .market-report td { overflow-wrap: anywhere; }
+}

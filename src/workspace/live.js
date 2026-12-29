@@ -1,7 +1,7 @@
 import readMarket from 'virtual:opraah-market';
 import portraits from '../data/creator-portraits.json';
 import { brandMarkFor } from '../lib/brand-marks.js';
-import { indexPromotions, groupPromotions, roster, dateRange } from '../lib/opportunities.js';
+import { indexPromotions, groupPromotions, roster, rosterId, dateRange } from '../lib/opportunities.js';
 
 const unpack = ({ fields, rows }) =>
   rows.map((row) => Object.fromEntries(fields.map((key, i) => [key, row[i]])));
@@ -36,7 +36,7 @@ export function liveRecords() {
     const portrait = portraits[handle];
     const platforms = [person.instagram && 'Instagram', person.youtube && 'YouTube'].filter(Boolean);
     return {
-      id: idFor(handle || person.youtube || person.name),
+      id: rosterId(person),
       name: display(person.name),
       originalName: person.name,
       face: portrait?.image || '',

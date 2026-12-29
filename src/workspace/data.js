@@ -5,7 +5,11 @@ import { demo, historical, researchView } from './routes.js';
 
 const market = demo || historical || researchView ? null : liveRecords();
 const defaultDays = market ? researchDays(market.latest) : 30;
+const incoming = new URLSearchParams(location.search);
+const activePeriod = Number(incoming.get('days'));
 const periodOptions = market ? [defaultDays, 7, 30, 90] : [7, 30, 90];
+const initialDays = periodOptions.includes(activePeriod) ? activePeriod : defaultDays;
+const initialPlatform = ['YouTube', 'Instagram'].includes(incoming.get('platform')) ? incoming.get('platform') : 'All platforms';
 const startLabel = new Date(researchStart).toLocaleDateString('en-GB', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
 });
@@ -553,7 +557,7 @@ function initialState() {
       title,
       stage: stages[s],
       owner: owners[o],
-      value,
+      value: value || null,
       creators: cs.map((j) => 'c' + j),
       contact: k ? 'k' + k : '',
       next,
@@ -656,7 +660,14 @@ const STORE = demo ? 'opraah.brandstudio.product.3' : 'opraah.brandstudio.worksp
 let S = initialState();
 try {
   let s = JSON.parse(localStorage.getItem(STORE));
-  if (s && s.deals) S = s;
+  if (s && s.deals) {
+    S = s;
+    if (!S.quoteFormat) {
+      // Earlier forms stored a blank quote as zero.
+      for (const deal of S.deals) if (deal.value === 0) deal.value = null;
+    }
+  }
+  S.quoteFormat = 1;
 } catch {}
 function save() {
   try {
@@ -750,6 +761,8 @@ function historyStatus(b) {
 export {
   demo,
   market,
+  initialDays,
+  initialPlatform,
   defaultDays,
   periodOptions,
   periodLabel,

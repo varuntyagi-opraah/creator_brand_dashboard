@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'r
 import { FitScore, Icon } from './components/ui.jsx';
 import { PostPreviewThumbnail } from './components/ResearchPreview.jsx';
 import { outreachRequest, useOutreachServices } from './lib/outreach-services.js';
-import { dateRange, draftFor, groupPromotions, indexPromotions, roster, researchStart } from './lib/opportunities.js';
+import { dateRange, draftFor, groupPromotions, indexPromotions, needsBrandReview, roster, rosterId, researchStart } from './lib/opportunities.js';
 import { brandMarkCredit, brandMarkFor } from './lib/brand-marks.js';
 import portraits from './data/creator-portraits.json';
 
@@ -169,7 +169,7 @@ function OpportunityColumn({ past, items, actions, onBrowse }) {
         <div className="op-info">
           <button className="op-detail" onClick={open}>{brand.name}</button>
           <dl>
-            <dt>Contact</dt><dd>{brand.contact}</dd>
+            <dt>Department</dt><dd>{brand.contact}</dd>
             <dt>Pitch</dt><dd>{(record.creator ?? brand.pitch)
               ? <CreatorIdentity key={record.creator ?? brand.pitch} name={record.creator ?? brand.pitch} compact />
               : 'No close match'}</dd>
@@ -251,9 +251,10 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
   const creator = record.creator ?? brand.pitch ?? '';
   const person = roster.find(item => item.name === creator);
   const recommendation = brand.recommendations.find(item => item.name === creator);
-  const retainedSelection = person && !recommendation;
-  const suggestions = brand.recommendations;
-  const defaultDraft = draftFor(brand, displayName(creator));
+  const retainedSelection = person && !recommendation && !brand.selectedCreators;
+  const suggestions = brand.selectedCreators ?? brand.recommendations;
+  const awaitingChoice = !!brand.selectedCreators && !creator;
+  const defaultDraft = awaitingChoice ? '' : draftFor(brand, displayName(creator));
   const draft = record.draft ?? defaultDraft;
   const [feedback, setFeedback] = useState('');
   const [evidenceOpen, setEvidenceOpen] = useState(false);
@@ -262,7 +263,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
   const [generating, setGenerating] = useState(false);
   const [savingGmail, setSavingGmail] = useState(false);
   const defaultSubject = brand.past ? 'Introduction request for ' + brand.name : 'Creator partnership with ' + brand.name;
-  const subject = record.subject ?? defaultSubject;
+  const subject = awaitingChoice ? '' : record.subject ?? defaultSubject;
   const recipient = record.recipient ?? '';
   const gmailDraft = record.gmailDraft?.email === services.status?.email ? record.gmailDraft : null;
 
@@ -313,7 +314,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
         <div><h3>{brand.name}</h3><span>{[brand.sector, ...brand.platforms].filter(Boolean).join(' · ')}</span></div>
         <SaveButton brand={brand} saved={!!record.saved} onToggle={() => update({ saved: !record.saved })} />
       </div>
-      <div className="op-contact"><b>Suggested contact</b> {brand.contact}</div>
+      <div className="op-contact"><b>Suggested department</b> {brand.contact} · Verify a recipient before outreach.</div>
       {brand.history.length > 0 && <section className="op-history" aria-label="Past collaborations with Opraah creators">
         <div className="op-history-heading">
           <h3>Past collaborations with Opraah creators</h3>
@@ -324,6 +325,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
           View all {brand.history.length} collaborations <Icon name="chev" />
         </button>}
       </section>}
+      {awaitingChoice && <p className="op-match-note">Choose one of your selected creators to prepare a draft.</p>}
       <CreatorPicker {...{ creator, suggestions, retainedSelection }} disabled={generating || savingGmail} onSelect={name => {
         if (name === creator) return;
         const nextDraft = record.draft == null ? undefined : creator ? draft.replaceAll(displayName(creator), () => displayName(name)) : draft.replace('a creator from our roster', () => displayName(name));
@@ -345,6 +347,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
           {proof.brand} · {day(proof.date)} <Icon name="ext" />
         </a>)}
       </div>}
+      {!awaitingChoice && <>
       <div className="op-compose-fields">
         <label className="op-label">Recipient email
           <input type="email" name="recipient" placeholder="Optional — add in Gmail later" value={recipient} disabled={savingGmail}
@@ -372,7 +375,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
           update({ done: !record.done, saved: true }); setFeedback(record.done ? 'Returned to follow-up.' : contact + ' · saved in shortlist.');
         }}>{record.done ? 'Undo ' + contact.toLowerCase() : brand.past ? 'Mark intro requested' : 'Mark contacted'}</button>
       </div>
-      <span className="op-feedback" role="status">{feedback || 'Drafts and outreach status are saved in this browser.'}</span>
+      <span className="op-feedback" role="status">{feedback || 'Drafts are saved in this browser. No email has been sent.'}</span>
       <section className="op-gmail" aria-label="Gmail connection">
         <div className="op-gmail-heading">
           <h3>Gmail</h3>
@@ -394,6 +397,7 @@ function BrandSheet({ brand, record, update, onClose, onEvidence, tierName }) {
         </>}
         {services.error && <p className="op-feedback" role="alert">{services.error}</p>}
       </section>
+      </>}
       <div className="op-proof">
         <h3>Promotion evidence</h3>
         <p>{evidenceSummary}</p>
@@ -500,7 +504,7 @@ export function useOutreach() {
     catch { setTemporary(true); }
   }, [records]);
   const updateRecord = (id, patch) => setRecords(previous => ({ ...previous, [id]: { ...previous[id], ...patch } }));
-  return { records, temporary, updateRecord, saved: Object.values(records).filter(item => item.saved).length };
+  return { records, temporary, updateRecord, saved: Object.entries(records).filter(([key, item]) => !key.startsWith('[') && item.saved).length };
 }
 
 export function Opportunities({ view, outreach, posts, brands, rosterEvidence, onEvidence, onExport, Pagination, Header, tierName }) {
@@ -525,6 +529,8 @@ export function Opportunities({ view, outreach, posts, brands, rosterEvidence, o
   const multiple = items.filter(item => item.accounts > 1).length;
   const home = view === 'opportunities';
   const shortlist = view === 'shortlist';
+  const review = [...new Map(rosterEvidence.filter(item => needsBrandReview(item.brand) && item.date >= from && item.date <= to
+    && (!platform || item.platform === platform)).map(item => [item.url, item])).values()];
   const hidden = saved - items.filter(item => records[item.id]?.saved).length;
   const browse = filter => {
     setRelationship(filter);
@@ -536,6 +542,18 @@ export function Opportunities({ view, outreach, posts, brands, rosterEvidence, o
     const brand = items.find(item => item.id === id)
       || groupPromotions(promotions, first, last, '').find(item => item.id === id);
     if (!brand) return null;
+    const ids = [...new Set(incoming.getAll('creatorId'))];
+    if (ids.length) {
+      const selectedCreators = ids.map(cid => {
+        const person = roster.find(item => rosterId(item) === cid);
+        if (!person) return null;
+        return brand.recommendations.find(match => match.name === person.name)
+          || { name: person.name, label: 'Selected in brand review' };
+      });
+      if (selectedCreators.some(item => !item)) return null;
+      const pitch = selectedCreators.length === 1 ? selectedCreators[0].name : '';
+      return { ...brand, pitch, selectedCreators, draftKey: JSON.stringify([id, ...ids.sort()]) };
+    }
     const creator = incoming.get('creator');
     const pitch = brand.recommendations.some(match => match.name === creator) ? creator : brand.pitch;
     return { ...brand, pitch };
@@ -548,10 +566,11 @@ export function Opportunities({ view, outreach, posts, brands, rosterEvidence, o
     if (view !== 'directory') setRelationship('');
   }, [view]);
   // Persist the displayed creator with each outreach change, even as filters reorder suggestions.
-  const remember = (brand, patch) => updateRecord(brand.id, {
-    creator: records[brand.id]?.creator ?? brand.pitch,
-    ...patch,
-  });
+  const remember = (brand, patch) => {
+    const key = brand.draftKey ?? brand.id;
+    if (brand.draftKey && 'saved' in patch) updateRecord(brand.id, { saved: patch.saved });
+    updateRecord(key, { creator: records[key]?.creator ?? brand.pitch, ...patch });
+  };
   const actions = brand => {
     const record = records[brand.id] || {};
     return {
@@ -562,10 +581,11 @@ export function Opportunities({ view, outreach, posts, brands, rosterEvidence, o
   };
 
   return <main className="op-main" id="research-main" tabIndex={-1}>
+    {incoming.has('brand') && <a className="op-back" href={`?days=${incoming.get('days')}&platform=${incoming.get('platform') || ''}#/brand/${encodeURIComponent(incoming.get('brand'))}`}>← Back to brand review</a>}
     {!home && <a className="op-back" href="#opportunities"><Icon name="chevL" /> Opportunities</a>}
     <div className="op-title">
       <div>
-        <h1>{home ? 'Who to contact' : shortlist ? 'Your shortlist' : 'All brands'}</h1>
+        <h1>{home ? 'Who to contact' : shortlist ? 'Saved brands' : 'All brands'}</h1>
         <p>{shortlist ? plural(saved, 'brand') + ' saved in this browser' : plural(multiple, 'brand') + ' featured across multiple creator accounts.'}</p>
       </div>
       <div className="op-controls">
@@ -578,6 +598,7 @@ export function Opportunities({ view, outreach, posts, brands, rosterEvidence, o
         {home && <button className="op-all" onClick={() => browse('')}>All {items.length} brands <Icon name="arrow" /></button>}
       </div>
     </div>
+    <p className="op-match-note">Latest audited post {day(last)}</p>
     {temporary && <p role="alert">Storage unavailable. Keep this tab open to retain your changes.</p>}
     {shortlist && hidden > 0 && <div className="op-hidden">{plural(hidden, 'saved brand')} outside these filters.
       <button className="op-text" onClick={() => { setPlatform(''); setRange([first, last]); }}>Show all dates and platforms</button>
@@ -586,13 +607,19 @@ export function Opportunities({ view, outreach, posts, brands, rosterEvidence, o
       <OpportunityColumn past items={past} actions={actions} onBrowse={() => browse('past')} />
       <OpportunityColumn items={prospects} actions={actions} onBrowse={() => browse('new')} />
     </div> : <Directory key={view} {...{ items, actions, shortlist, relationship, setRelationship, onExport, Pagination, Header }} />}
+    {review.length > 0 && <details className="op-match-note">
+      <summary>Brand review · {review.length} source records</summary>
+      {review.map((item, i) => <p key={i}>
+        <a className="op-text" href={item.url} target="_blank" rel="noreferrer">{item.brand} · {day(item.date)} <Icon name="ext" /></a>
+      </p>)}
+    </details>}
     <footer className="op-footer">
       <span>Counts use distinct creator accounts and unique posts.</span>
       <a href="#research">Explore research <Icon name="arrow" /></a>
     </footer>
     {modal === 'dates' ? <PeriodPicker {...{ first, last, range }} onClose={() => setModal(null)}
       onApply={value => { setRange(value); setModal(null); }} /> : modal &&
-      <BrandSheet brand={modal} record={records[modal.id] || {}} update={patch => remember(modal, patch)}
+      <BrandSheet brand={modal} record={{ ...records[modal.draftKey ?? modal.id], saved: records[modal.id]?.saved }} update={patch => remember(modal, patch)}
         onClose={() => setModal(null)} {...{ onEvidence, tierName }} />}
   </main>;
 }

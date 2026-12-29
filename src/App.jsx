@@ -193,7 +193,7 @@ export default function App() {
     <header className="topbar">
       <div className="wrap">
         <a className="brand" href="#summary" data-nav aria-label="Opraah sponsor research, back to top" onClick={navClick('summary')}>
-          <Logo /><span className="brand-sep" /><span className="brand-name">Sponsor research</span>
+          <Logo /><span className="brand-sep" /><span className="brand-name">50-creator archive · {fmtDate(D.meta.latestPost)}</span>
         </a>
         <nav className="nav" aria-label="Sections">
           {NAV.map(([id, label]) => <a key={id} href={'#' + id} data-nav data-sec={id} className={active === id ? 'on' : undefined} onClick={navClick(id)}>{label}</a>)}

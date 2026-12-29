@@ -1,15 +1,18 @@
-import { R, esc, logo, dateLabel, face, money, go, refresh, el } from './core.jsx';
+import { periodRange, R, esc, logo, dateLabel, face, money, go, refresh, el } from './core.jsx';
 import {
   demo, market, S, brands, evidence, matches, stages, today, plus, B, owners,
   defaultDays, periodOptions, periodLabel,
 } from './data.js';
 import { dateRange } from '../lib/opportunities.js';
 import { Select, elements, flags, ic, toast } from './ui.jsx';
-import { openBrand } from './discover.jsx';
+import { F, openBrand } from './discover.jsx';
 import { openDeal } from './pipeline.jsx';
 const { analyticsPage, insights } = (() => {
   let days = defaultDays,
     category = '',
+    page = 1,
+    query = '',
+    showAllCategories = false,
     metric = 'Brands',
     marketFilter = 'All',
     owner = 'All owners',
@@ -29,7 +32,11 @@ const { analyticsPage, insights } = (() => {
   const count = (a, key) => new Set(a.flatMap((x) => (x.accounts ? [...x.accounts] : [x[key]]))).size;
   const plural = (n, s) => n + ' ' + (n === 1 ? s : s === 'opportunity' ? 'opportunities' : s + 's');
   const rel = (b) => b.history !== 'New' || S.deals.some((d) => d.brand === b.id && d.stage === 'Won');
-  const salesData = () => S.deals.filter((d) => owner === 'All owners' || d.owner === owner);
+  let salesDays = 0;
+  const salesData = () => S.deals.filter(d =>
+    (owner === 'All owners' || d.owner === owner) &&
+    (!salesDays || d.log?.at(-1)?.date >= dateRange(today, salesDays)[0])
+  );
   function marketData() {
     market?.setWindow(days, 'All platforms');
     return brands
@@ -39,6 +46,11 @@ const { analyticsPage, insights } = (() => {
           fit = matches(b.id);
         const history = S.deals.filter((d) => d.brand === b.id);
         const active = history.filter((d) => !['Won', 'Lost'].includes(d.stage));
+        const suggested = !prior && fit.length > 0 && !history.length;
+        const reviewed = fit.some(c => S.pitchReviews?.[b.id]?.includes(c.id));
+        const route = S.contacts.some(k => k.brand === b.id && k.status === 'Verified' && k.email
+          && !S.contacts.some(other => ['Bounced', 'Opted out'].includes(other.status)
+            && other.email.toLowerCase() === k.email.toLowerCase()));
         return {
           b,
           posts,
@@ -47,7 +59,9 @@ const { analyticsPage, insights } = (() => {
           fit,
           active,
           group: groups[b.category] || b.category,
-          ready: !prior && fit.length > 0 && !history.length,
+          suggested,
+          ready: suggested && reviewed && route,
+          missing: [!reviewed && 'Review creator fit', !route && 'Verify a contact'].filter(Boolean).join(' · '),
         };
       })
       .filter((x) => x.vol)
@@ -56,10 +70,12 @@ const { analyticsPage, insights } = (() => {
   const marketRows = (a) =>
     a.filter(
       (x) =>
+        x.b.name.toLowerCase().includes(query.trim().toLowerCase()) &&
         (!category || x.group === category) &&
         (marketFilter === 'All' ||
           (marketFilter === 'Ready to pitch'
             ? x.ready
+            : marketFilter === 'Has suggestions' ? x.suggested
             : marketFilter === 'No prior deal'
               ? !x.prior
               : marketFilter === 'Worked with Opraah'
@@ -100,6 +116,7 @@ const { analyticsPage, insights } = (() => {
   function marketPanel() {
     const a = marketData(),
       ready = a.filter((x) => x.ready),
+      suggested = a.filter((x) => x.suggested),
       newCount = a.filter((x) => !x.prior).length;
     const chart = [...new Set(a.map((x) => x.group))]
       .map((g) => {
@@ -119,10 +136,9 @@ const { analyticsPage, insights } = (() => {
           {'\n      '}
           <div>
             <h2>
-              <span>{ready.length}</span>
-              {' new '}
-              {ready.length === 1 ? 'prospect has' : 'prospects have'}
-              {' a roster match.'}
+              <button className="link" onClick={() => insights.set('focus', 'Has suggestions')}>{suggested.length} · Has suggestions</button>
+              {'  '}
+              <button className="link" onClick={() => insights.set('focus', 'Ready to pitch')}>{ready.length} · Ready to pitch</button>
             </h2>
             {'\n      '}
             <p className={'muted'}>
@@ -138,7 +154,7 @@ const { analyticsPage, insights } = (() => {
           <button
             className={'btn dark'}
             onClick={(event) => {
-              insights.set('focus', 'Ready to pitch');
+              insights.set('focus', 'Has suggestions');
             }}
           >
             {ic('scan-search')}
@@ -178,7 +194,7 @@ const { analyticsPage, insights } = (() => {
             {'\n        '}
             <div className={'ai-bars'}>
               {elements(
-                chart.map(({ g, total, prior }) => (
+                (showAllCategories ? chart : chart.slice(0, 8)).map(({ g, total, prior }) => (
                   <button
                     className={'ai-bar ' + (g === category ? 'ai-chosen' : '') + ''}
                     aria-pressed={g === category}
@@ -235,16 +251,21 @@ const { analyticsPage, insights } = (() => {
               )}
             </div>
             {'\n      '}
+            {chart.length > 8 && <button className="link" aria-expanded={showAllCategories}
+              onClick={() => { showAllCategories = !showAllCategories; refresh(); }}>
+              {showAllCategories ? 'Show top 8' : 'Show all ' + chart.length + ' categories'}
+            </button>}
           </section>
           {'\n      '}
           <section className={'panel ai-side stack'}>
-            <h2>{'Where to pitch'}</h2>
+            <h2>Prospects to review</h2>
+            {chart.some(item => item.g === 'Unclassified') && <button className="link" onClick={() => insights.set('category', 'Unclassified')}>Review unclassified brands</button>}
             {'\n        '}
             <p className={'muted'}>{'Matched brands with no previous work or recorded opportunities.'}</p>
             {'\n        '}
             <div>
               {elements(
-                ready.slice(0, 4).map((x) => (
+                suggested.slice(0, 4).map((x) => (
                   <button
                     className={'ai-mini row'}
                     onClick={(event) => {
@@ -302,12 +323,15 @@ const { analyticsPage, insights } = (() => {
   }
   function marketTable(a) {
     const rows = marketRows(a);
+    const pages = Math.max(1, Math.ceil(rows.length / 25));
+    page = Math.min(page, pages);
+    const visible = rows.slice((page - 1) * 25, page * 25);
     return (
       <div className={'ai-report'} id={'ai-report'}>
         <div className={'between wrap'}>
           <div className={'row wrap'}>
-            <h2>
-              {esc(category || 'All categories')}
+            <h2 tabIndex={-1} aria-live="polite">
+              {esc(category || (marketFilter === 'All' ? 'All categories' : marketFilter))}
               {' ('}
               {rows.length}
               {')'}
@@ -329,14 +353,21 @@ const { analyticsPage, insights } = (() => {
           {choose(
             'Brand relationship',
             'market',
-            ['All', 'Ready to pitch', 'No prior deal', 'Worked with Opraah', 'Roster gap'],
+            ['All', 'Has suggestions', 'Ready to pitch', 'No prior deal', 'Worked with Opraah', 'Roster gap'],
             marketFilter,
           )}
         </div>
         {'\n      '}
+        <div className="row wrap ai-controls">
+          <input aria-label="Search report brands" type="search" placeholder="Search brands…" value={query}
+            onChange={event => { query = event.target.value; page = 1; refresh(); }} />
+          <button className="btn sm" disabled={page <= 1} onClick={() => insights.set('page', page - 1)}>Previous</button>
+          <span>Page {page} of {pages}</span>
+          <button className="btn sm" disabled={page >= pages} onClick={() => insights.set('page', page + 1)}>Next</button>
+        </div>
         {rows.length ? (
           <div className={'tablewrap'}>
-            <table className={'table'}>
+            <table className="table market-report">
               <thead>
                 <tr>
                   <th>{'Brand'}</th>
@@ -351,18 +382,20 @@ const { analyticsPage, insights } = (() => {
               {'\n      '}
               <tbody>
                 {elements(
-                  rows.map((x) => (
-                    <tr
+                  visible.map((x) => (
+                    <tr key={x.b.id}
                       onClick={(event) => {
+                        history.replaceState({ reportBrand: x.b.id }, '');
                         openBrand(x.b.id, days);
                       }}
                     >
                       {'\n        '}
                       <td>
                         <button
-                          className={'row bold'}
+                          className={'row bold'} data-report-brand={x.b.id}
                           onClick={(event) => {
                             event.stopPropagation();
+                            history.replaceState({ reportBrand: x.b.id }, '');
                             openBrand(x.b.id, days);
                           }}
                         >
@@ -373,7 +406,9 @@ const { analyticsPage, insights } = (() => {
                       {'\n        '}
                       <td>{x.vol}</td>
                       <td>{count(x.posts, 'name')}</td>
-                      <td>{relationship(x)}</td>
+                      <td>{relationship(x)}
+                        {x.suggested && <p className="smallish muted">{x.ready ? 'Ready to pitch' : x.missing}</p>}
+                      </td>
                       {'\n        '}
                       <td>
                         {x.fit.length ? (
@@ -435,7 +470,7 @@ const { analyticsPage, insights } = (() => {
       lost = a.filter((d) => d.stage === 'Lost'),
       closed = won.length + lost.length;
     const active = a.filter(isActive),
-      priced = active.filter((d) => d.value > 0);
+      priced = active.filter((d) => d.value != null && d.value !== '');
     const pending = won.reduce((t, d) => t + allocation(d, 'Pending'), 0);
     const stale = a.filter(late),
       max = Math.max(...stages.map((s) => a.filter((d) => d.stage === s).length), 1);
@@ -666,7 +701,7 @@ const { analyticsPage, insights } = (() => {
                       {'\n      '}
                       <td>{esc(d.owner)}</td>
                       <td>{esc(d.stage)}</td>
-                      <td>{d.value ? money(d.value) : '—'}</td>
+                      <td>{d.value == null ? '—' : money(d.value)}</td>
                       <td>{d.stage === 'Won' ? money(d.recognized) : '—'}</td>
                       {'\n      '}
                       <td className={late(d) ? 'p-late' : ''}>{esc(result(d))}</td>
@@ -697,6 +732,13 @@ const { analyticsPage, insights } = (() => {
   }
   function analyticsPage() {
     const salesTab = salesMode();
+    if (days !== F.days) {
+      days = F.days;
+      query = '';
+      page = 1;
+      category = '';
+      marketFilter = 'All';
+    }
     return (
       <div className={'ai-page'}>
         {'\n      '}
@@ -705,16 +747,23 @@ const { analyticsPage, insights } = (() => {
             <h1>{'Insights'}</h1>
             <p className={'muted'}>
               {salesTab
-                ? 'Team outcomes · All recorded opportunities'
+                ? (demo ? 'Sample outcomes' : 'Local outcomes') + ' · Latest deal activity · ' + (salesDays ? dateLabel(dateRange(today, salesDays)[0]) + ' – ' + dateLabel(today) : 'All dates')
                 : demo
                   ? 'Market activity · Sample data'
                   : 'Market activity · Opraah research'}
+              {!salesTab && <span> · {periodRange(days)}</span>}
             </p>
           </div>
           {'\n      '}
           <div className={'row wrap'}>
             {salesTab
-              ? choose('Owner', 'owner', ['All owners', ...owners], owner)
+              ? <>
+                <select aria-label="Sales period" value={salesDays} onChange={event => insights.set('salesDays', Number(event.target.value))}>
+                  <option value={0}>All dates</option>
+                  {[7, 30, 90].map(n => <option key={n} value={n}>Last {n} days</option>)}
+                </select>
+                {choose('Owner', 'owner', ['All owners', ...owners], owner)}
+              </>
               : (
                 <Select aria-label="Period" onChange={(event) => insights.set('days', Number(event.target.value))}>
                   {periodOptions.map((n) => (
@@ -754,45 +803,57 @@ const { analyticsPage, insights } = (() => {
           </button>
         </div>
         {'\n      '}
-        {salesTab ? sales() : marketPanel()}
+        {salesTab ? (!demo && !S.deals.length ? <div className="empty">No records in this browser</div> : sales()) : marketPanel()}
         {'\n    '}
       </div>
     );
   }
   const insights = {
     set(key, value) {
+      if (key === 'page') page = value;
+      else if (key !== 'metric') page = 1;
       if (key === 'days') {
         days = value;
+        query = '';
+        F.days = value;
         category = '';
         marketFilter = 'All';
       }
       if (key === 'metric') metric = value;
       if (key === 'focus') {
+        query = '';
         category = '';
         marketFilter = value;
       }
       if (key === 'category') {
+        query = '';
         category = category === value ? '' : value;
         marketFilter = 'All';
       }
       if (key === 'market') marketFilter = value;
+      if (key === 'salesDays') {
+        salesDays = value;
+        selection = 'All';
+      }
       if (key === 'owner') {
         owner = value;
         selection = 'All';
       }
       if (key === 'selection') selection = value;
       if (key === 'clear') {
+        query = '';
         marketFilter = 'All';
         category = '';
         owner = 'All owners';
+        salesDays = 0;
         selection = 'All';
       }
       refresh();
-      if (['focus', 'category', 'selection'].includes(key))
-        el('ai-report')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
+      if (['focus', 'category', 'selection', 'page'].includes(key)) {
+        const report = el('ai-report');
+        report?.querySelector('h2')?.focus({ preventScroll: true });
+        report?.scrollIntoView({ block: 'start' });
+      }
     },
     exportCSV() {
       const rows = salesMode()
@@ -803,7 +864,7 @@ const { analyticsPage, insights } = (() => {
               d.title,
               d.owner,
               d.stage,
-              d.value || '',
+              d.value ?? '',
               d.recognized || 0,
               result(d),
             ]),

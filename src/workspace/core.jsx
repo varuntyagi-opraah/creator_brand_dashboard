@@ -10,7 +10,8 @@ import {
   updateSection,
   drawer,
 } from './ui.jsx';
-import { demo, market, S, save, D, B, brands, creators, initialState } from './data.js';
+import { dateRange } from '../lib/opportunities.js';
+import { demo, market, today, S, save, D, B, brands, creators, initialState } from './data.js';
 import { dealPage, pipelinePage, openDeal } from './pipeline.jsx';
 import { brandPage, discovery, openBrand, F, baseFilters, coverage } from './discover.jsx';
 import { inboxPage, profileContact } from './outreach.jsx';
@@ -39,6 +40,11 @@ const dateLabel = (s) =>
             }
           : {}),
       });
+function periodRange(days) {
+  const latest = market?.latest || today;
+  const [start] = dateRange(latest, days);
+  return dateLabel(start) + ' – ' + dateLabel(latest) + ' · Latest post ' + dateLabel(latest);
+}
 const uid = () => 'r' + Math.random().toString(36).slice(2, 11);
 const face = (n, z = 36) =>
   !demo ? (
@@ -78,7 +84,10 @@ const R = {};
 function go(page, id = '', tab = '') {
   let h = '#/' + [page, id, tab].filter(Boolean).join('/');
   if (location.hash === h) render();
-  else location.hash = h;
+  else if (R.page === 'analytics' && page === 'brand') {
+    history.pushState({ fromInsights: true }, '', h);
+    render();
+  } else location.hash = h;
 }
 const navIcons = {
   discover: 'compass',
@@ -196,6 +205,9 @@ function drawNav() {
             <span>{'Intelligence'}</span>
             <span>{'/'}</span>
             <b>{navs[tab]}</b>
+            {['pipeline', 'inbox', 'analytics'].includes(tab) && (
+              <small className="tag">{demo ? 'Sample data' : 'Local · This browser'}</small>
+            )}
           </div>
           {'\n '}
           <button
@@ -253,6 +265,10 @@ function render() {
   });
   refresh();
   window.scrollTo(0, 0);
+  if (page === 'analytics' && history.state?.reportBrand) {
+    const target = document.querySelector('#ai-report [data-report-brand="' + CSS.escape(history.state.reportBrand) + '"]');
+    target?.focus();
+  }
 }
 function roles() {
   modal(
@@ -284,12 +300,13 @@ function roles() {
                 save();
                 go(
                   r === 'Talent'
-                    ? 'creators'
+                    ? 'pipeline'
                     : r === 'Leadership'
                       ? 'analytics'
                       : r === 'VP'
                         ? 'pipeline'
                         : 'discover',
+                  r === 'Leadership' ? 'sales' : '',
                 );
               }}
             >
@@ -653,6 +670,7 @@ export {
   esc,
   money,
   dateLabel,
+  periodRange,
   uid,
   face,
   logo,

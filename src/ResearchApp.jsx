@@ -180,7 +180,7 @@ function Header({ label, field, filters, onSort, numeric }) {
 
 function CreatorRows({ rows, filters, onSort, onCreator }) {
   const columns = [['Creator', 'name'], ['Platform', 'platform'], ['Category / channel', 'category'], ['Sheet audience', 'workbookAudience', true],
-    ['API audience', 'currentAudience', true], ['Coverage', 'status'], ['Audited', 'scanned', true], ['A', 'a', true], ['B', 'b', true], ['Review', 'review', true]];
+    ['API audience', 'currentAudience', true], ['Coverage', 'status'], ['Audited', 'scanned', true], ['Third-party', 'a', true], ['Own brand', 'b', true], ['Review', 'review', true]];
   return <table className="r-table r-creator-table">
     <thead><tr>{columns.map(([label, field, numeric]) => <Header key={field} {...{ label, field, numeric, filters, onSort }} />)}<th scope="col">Profile</th></tr></thead>
     <tbody>{rows.map(row => <tr key={`${row.platform}-${row.row || row.accountKey}`}>
@@ -189,7 +189,11 @@ function CreatorRows({ rows, filters, onSort, onCreator }) {
       <td><Platform name={row.platform} /></td>
       <td className="r-cell-muted">{row.category || (row.role ? readable(row.role) : '—')}</td>
       <td className="r-number" title={num(row.workbookAudience)}>{audience(row.workbookAudience)}</td>
-      <td className="r-number" title={num(row.currentAudience)}>{audience(row.currentAudience)}</td>
+      <td className="r-number" title={num(row.currentAudience)}>{audience(row.currentAudience)}
+        {row.workbookAudience > 0 && row.currentAudience > 0 &&
+          Math.max(row.workbookAudience, row.currentAudience) >= 2 * Math.min(row.workbookAudience, row.currentAudience) &&
+          <span className="r-review-text r-identity">Provisional · verify before pitching</span>}
+      </td>
       <td><Status value={row.status} />{row.identity && <span className="r-cell-muted r-identity" title={row.method}>{row.identity}</span>}</td>
       <td className="r-number">{num(row.scanned)}</td>
       <td className="r-number r-a-text">{num(row.a)}</td>
@@ -232,7 +236,7 @@ function PostRows({ rows, filters, onSort, onEvidence }) {
       <td><Grade value={row.grade} /></td><td>{row.brand || '—'}</td>
       <td>{tierName(row.tier)}{row.ranked && <span className="r-cell-muted">Included in leads</span>}</td>
       <td><span className={row.identity === 'Verified' ? 'r-cell-muted' : 'r-review-text'}>{row.identity}</span></td>
-      <td className="r-number" title={num(row.metric)}>{audience(row.metric)}</td><td className="r-cell-muted">{row.source}</td>
+      <td className="r-number" title={num(row.metric)}>{audience(row.metric)} {row.metric == null ? '' : row.platform === 'Instagram' ? 'likes' : 'views'}</td><td className="r-cell-muted">{row.source}</td>
       <td><ExternalLink href={row.url} label="Open original post" /></td>
     </tr>)}</tbody>
   </table>;
@@ -412,7 +416,7 @@ export default function ResearchApp() {
         <a href="#opportunities" aria-label="Opraah home"><Logo /></a>
         <nav aria-label="Main">
           <a href="#opportunities" aria-current={view === 'opportunities' || view === 'directory' ? 'page' : undefined}>Opportunities</a>
-          <a href="#shortlist" aria-current={view === 'shortlist' ? 'page' : undefined}>Shortlist{outreach.saved > 0 && <span>{outreach.saved}</span>}</a>
+          <a href="#shortlist" aria-current={view === 'shortlist' ? 'page' : undefined}>Saved brands{outreach.saved > 0 && <span>{outreach.saved}</span>}</a>
           <a href="#research" aria-current={view === 'research' ? 'page' : undefined}>Research</a>
         </nav>
         <a href="?view=workspace" className="r-history">Workspace</a>
@@ -442,7 +446,7 @@ export default function ResearchApp() {
         {tab === 'method' ? <Method /> : <>
           <div className="r-panel-heading"><div><h2>{TABS.find(([id]) => id === tab)[1]}</h2>
             <p>{tab === 'creators' ? 'Sheet rows and companion channels with API coverage.' : tab === 'brands' ? 'Platform-specific lead reports · click a brand to inspect qualifying evidence.' : 'All inspected media, including review and no-signal rows.'}</p></div>
-            <span className="r-result-count" aria-live="polite">{num(result.length)} results</span></div>
+            <span className="r-result-count" aria-live="polite">{num(result.length)} of {num((tab === 'brands' ? brands : tab === 'creators' ? creators : posts).length)} {tab === 'brands' ? 'brands' : tab === 'creators' ? 'roster rows' : 'posts'}</span></div>
           <div className="r-tools">
             <label className="r-search"><Icon name="search" /><span className="sr">Search {tab}</span><input value={filters.query} type="search" placeholder={tab === 'creators' ? 'Search creators, handles, categories…' : tab === 'brands' ? 'Search brands, industries…' : 'Search creator, brand, video…'} onChange={e => update({ query: e.target.value })} /></label>
             {tab === 'creators' && <>
@@ -468,7 +472,7 @@ export default function ResearchApp() {
           <div className="r-table-scroll" tabIndex={0} aria-label="Scrollable research table">
             {rows.length ? tab === 'creators' ? <CreatorRows {...{ rows, filters, onSort: sortBy, onCreator: openCreator }} />
               : tab === 'brands' ? <BrandRows {...{ rows, filters, onSort: sortBy, onBrand: openBrand }} />
-                : <PostRows {...{ rows, filters, onSort: sortBy, onEvidence: showEvidence }} />
+                : <PostRows {...{ rows, filters, onSort: sortBy }} onEvidence={(_, index) => showEvidence(result, (page - 1) * filters.size + index)} />
               : <div className="r-empty">No matching records. Try resetting the filters.</div>}
           </div>
           <Pagination count={result.length} page={page} size={filters.size} onPage={page => update({ page })} onSize={size => update({ size })} />
@@ -477,7 +481,14 @@ export default function ResearchApp() {
       <div className="r-bottom"><span>Internal research · Verify identity and evidence before outreach</span><button onClick={() => switchTab('method')}>Data guide ↗</button></div>
     </main>}
     <EvidenceDialog dialog={dialog} preview={preview} onStep={stepPreview} onDismiss={() => {
-      if (!dialog.current.open) setPreview(null);
+      if (!dialog.current.open) {
+        if (tab === 'audit' && preview?.list === result) {
+          const index = preview.index;
+          update({ page: Math.floor(index / filters.size) + 1 });
+          requestAnimationFrame(() => document.querySelectorAll('.r-table-scroll tbody tr')[index % filters.size]?.querySelector('button')?.focus());
+        }
+        setPreview(null);
+      }
     }} />
   </div>;
 }

@@ -105,6 +105,7 @@ const {
     </div>
   );
   const last = (items) => items[items.length - 1];
+  const lastSent = (d, k) => last(messages(d, k).filter(m => !m.incoming));
   const active = (d, k) =>
     S.deals.filter((x) => x.id !== d.id && open(x) && (x.contact === k.id || messages(x, k).length));
   const collision = (d, k) =>
@@ -119,6 +120,11 @@ const {
             {' · '}
             {esc(x.title)}
             {'. Check with them before outreach.'}
+            {lastSent(x, k) && <p>Last email · {dateLabel(lastSent(x, k).date)}</p>}
+            <button type="button" className="link" onClick={() => {
+              if ($('subject')) writeDraft(d.id, k.id);
+              thread(x.id, k.id);
+            }}>Open related thread</button>
           </div>
         </div>
       )),
@@ -188,7 +194,7 @@ const {
                   <span className={'out-grow'}>
                     <span className={'row wrap'}>
                       <strong>{esc(p.name)}</strong>
-                      {p.id === d.contact ? <span className={'tag'}>{'Primary'}</span> : ''}
+                      {p.id === d.contact ? <span className={'tag'}>{blocked(p) ? 'Primary · Unavailable' : 'Primary'}</span> : ''}
                     </span>
                     {'\n          '}
                     <span>{esc(position(p))}</span>
@@ -755,7 +761,7 @@ const {
     );
     pick(id, kid);
   }
-  function edit(id, kid = '') {
+  function edit(id, kid = '', brand = '') {
     const d = D(id),
       k = (kid && K(kid)) || {
         type: 'Brand',
@@ -763,7 +769,7 @@ const {
         status: 'Unverified',
         responsibility: 'Brief owner',
       };
-    if (!writable(d)) return;
+    if (brand ? !canSell() || !B(brand) || (kid && k.brand !== brand) : !writable(d)) return;
     const input = (key, label, required = true) => (
       <label className={'field'}>
         {label}
@@ -781,7 +787,7 @@ const {
       <form
         className={'stack'}
         onSubmit={(event) => {
-          Out.saveContact(event, id, kid);
+          Out.saveContact(event, id, kid, brand);
         }}
       >
         {'\n      '}
@@ -849,17 +855,17 @@ const {
       590,
     );
   }
-  function saveContact(event, id, kid) {
+  function saveContact(event, id, kid, brand = '') {
     event.preventDefault();
     const d = D(id),
       k = kid
         ? K(kid)
         : {
             id: uid(),
-            brand: d.brand,
+            brand: brand || d.brand,
           },
       data = Object.fromEntries(new FormData(event.target));
-    if (!writable(d)) return;
+    if (brand ? !canSell() || !B(brand) || k.brand !== brand : !writable(d)) return;
     Object.keys(data).forEach((key) => (data[key] = data[key].trim()));
     data.email = data.email.toLowerCase();
     if (!data.name || !data.source || !data.role)
@@ -892,6 +898,11 @@ const {
     Object.assign(k, data);
     if (k.status === 'Opted out') S.drafts = drafts().filter((x) => x.contact !== kid);
     if (!kid) S.contacts.push(k);
+    if (brand) {
+      closeModal();
+      refresh();
+      return toast('Contact saved');
+    }
     if ((!d.contact || blocked(K(d.contact))) && ok(k)) d.contact = k.id;
     saveAction(d, (kid ? 'Updated ' : 'Added ') + k.name + ' · ' + k.status, 'Contact saved');
     pick(id, k.id);
@@ -1221,6 +1232,7 @@ const {
             </Select>
           </label>
           {'\n        '}
+          {collision(d, k)}
           <label className={'out-line'}>
             <span>{'Subject'}</span>
             <input
@@ -1500,7 +1512,8 @@ const {
                 <span className={'small muted'}>
                   {esc(B(d.brand).name)}
                   {' · '}
-                  {esc(d.title)}
+                  {esc(d.title)} · {d.owner}
+                  {open(d) && d.due && (' · ' + (d.due < today ? 'Overdue ' : 'Due ') + dateLabel(d.due))}
                 </span>
               </span>
               {'\n        '}
@@ -1518,13 +1531,11 @@ const {
               <span className={'tag ' + (unread ? 'good' : showDraft ? 'warn' : '') + ''}>
                 {showDraft
                   ? 'Draft'
-                  : unread
-                    ? 'Unread'
-                    : m.incoming
-                      ? 'Replied'
+                  : m.incoming
+                    ? open(d) ? 'Needs our reply' : d.stage
                       : open(d)
                         ? ok(k)
-                          ? 'Awaiting reply'
+                          ? 'Waiting on brand'
                           : esc(status(k))
                         : esc(d.stage)}
               </span>
@@ -1539,7 +1550,7 @@ const {
           <p className={'muted out-sub'}>
             {query
               ? 'Try a different name or subject.'
-              : 'Emails and drafts from your pipeline will appear here.'}
+              : S.deals.length ? 'Emails and drafts from your pipeline will appear here.' : 'Create an opportunity and add a contact before logging an email.'}
           </p>
         </div>
       )
@@ -1567,16 +1578,17 @@ const {
         <div className={'pagehead'}>
           <div>
             <h1>{'Inbox'}</h1>
-            <p className={'muted out-sub'}>{'Brand and agency conversations across your pipeline'}</p>
+            <p className={'muted out-sub'}>{!demo && !all.length ? 'No records in this browser' : 'Brand and agency conversations across your pipeline'}</p>
           </div>
           <button
             className={'btn primary'}
             onClick={(event) => {
-              Out.startMail();
+              if (S.deals.length) Out.startMail();
+              else newDeal();
             }}
           >
             {ic('square-pen', 17)}
-            {' New email'}
+            {S.deals.length ? ' Log email manually' : ' Create first opportunity'}
           </button>
         </div>
         {'\n      '}
