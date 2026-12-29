@@ -1,7 +1,7 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FitScore } from '../components/ui.jsx';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { PostPreviewThumbnail, ResearchMediaPreview } from '../components/ResearchPreview.jsx';
+import { PostPreviewThumbnail, ResearchMediaPreview, researchMedia } from '../components/ResearchPreview.jsx';
 import {
   demo,
   market,
@@ -709,24 +709,27 @@ function postPreview(id, i, full = false) {
   const r = full ? allEvidence(B(id)) : stat(B(id)).r,
     a = r[i];
   if (!a) return;
+  const reel = !demo && researchMedia(a)?.kind === 'reel';
   if (!demo)
     return modal(
       'Collaboration preview',
-      <div className="stack">
+      <div className={reel ? 'reel-preview' : 'stack'}>
         <ResearchMediaPreview key={a.url} post={a} />
-        <div>
-          <h2>{a.name}</h2>
-          <p>{a.platform} · {dateLabel(a.date)} · {a.views} {a.metricLabel}</p>
+        <div className="stack preview-details">
+          <div>
+            <h2>{a.name}</h2>
+            <p>{a.platform} · {dateLabel(a.date)} · {a.views} {a.metricLabel}</p>
+          </div>
+          <p className="muted">
+            {B(id).name} · {a.evidence || a.detail || a.reason}
+            {a.brand?.includes(';') && <span> · Brands named in this post {a.brand.split(';').join(', ')}</span>}
+          </p>
+          <details className="smallish">
+            <summary>Evidence details</summary>
+            <p>{a.tier} · {a.reason || a.detail || 'Disclosed collaboration'}</p>
+          </details>
         </div>
-        <p className="muted">
-          {B(id).name} · {a.evidence || a.detail || a.reason}
-          {a.brand?.includes(';') && <span> · Brands named in this post {a.brand.split(';').join(', ')}</span>}
-        </p>
-        <details className="smallish">
-          <summary>Evidence details</summary>
-          <p>{a.tier} · {a.reason || a.detail || 'Disclosed collaboration'}</p>
-        </details>
-        <div className="between wrap">
+        <div className="between wrap preview-navigation">
           <button className="btn" disabled={!i} onClick={() => postPreview(id, i - 1, full)}>
             Previous
           </button>
@@ -738,7 +741,7 @@ function postPreview(id, i, full = false) {
           </button>
         </div>
       </div>,
-      610,
+      reel ? 920 : 610,
     );
   modal(
     'Collaboration preview',

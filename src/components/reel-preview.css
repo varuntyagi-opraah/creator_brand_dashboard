@@ -1,0 +1,121 @@
+/* The player and its actions share the available height. Only the evidence
+   column scrolls when a caption is longer than the viewport. */
+.popup:has(.reel-preview),
+.r-preview-dialog:has(.is-reel) .r-preview-frame {
+  display: flex;
+  flex-direction: column;
+  height: 96dvh;
+  overflow: hidden;
+}
+
+.popup:has(.reel-preview) .popuphead,
+.r-preview-dialog:has(.is-reel) .r-preview-header {
+  flex: none;
+  padding-block: 8px;
+}
+
+.popup:has(.reel-preview) .popbody,
+.r-preview-layout:has(.is-reel) {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  align-items: stretch;
+}
+
+.reel-preview {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 20px;
+  padding: 12px 16px;
+}
+
+.reel-preview .preview-details,
+.r-preview-layout:has(.is-reel) .r-dialog-content {
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.reel-preview .preview-navigation {
+  grid-column: 2;
+  flex-wrap: nowrap;
+}
+
+.r-preview-media.is-reel {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  grid-row: span 2;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.r-preview-media.is-reel .r-media-cover,
+.r-preview-media.is-reel .r-media-embed {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  overflow: hidden;
+  background: #111;
+}
+
+.r-preview-media.is-reel .r-media-embed {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.r-preview-media.is-reel .r-media-embed iframe {
+  position: absolute;
+  max-width: none;
+}
+
+.r-preview-media.is-reel .r-media-actions {
+  justify-content: center;
+  flex: none;
+  margin-top: 8px;
+}
+
+@media (max-width: 680px) {
+  /* Reserve the first screen for the player and navigation. The evidence
+     starts below it and can be read by scrolling the dialog. */
+  .reel-preview,
+  .r-preview-layout:has(.is-reel) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto 0;
+    padding: 8px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .r-preview-layout:has(.is-reel) {
+    grid-template-rows: minmax(0, 1fr) 0;
+  }
+
+  .reel-preview .preview-navigation {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .reel-preview .preview-details,
+  .r-preview-layout:has(.is-reel) .r-dialog-content {
+    overflow: visible;
+    align-self: start;
+  }
+
+  .reel-preview .preview-details {
+    grid-row: 3;
+  }
+
+  .r-preview-layout:has(.is-reel) .r-dialog-content {
+    grid-row: 2;
+  }
+
+  .r-preview-media.is-reel {
+    grid-row: 1;
+  }
+}

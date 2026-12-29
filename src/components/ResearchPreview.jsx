@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import './reel-preview.css';
 import { Icon } from './ui.jsx';
 import { safeUrl, thumbUrl } from '../lib/core.js';
 
@@ -60,14 +61,36 @@ export function PostPreviewThumbnail({ post }) {
   </span>;
 }
 
+// Instagram reports the full embed height, including its own controls.
+// Keep its layout width stable and scale the complete frame into the available space.
+const reelWidth = 400;
+
+function useReelScale(frame, playing, height) {
+  useLayoutEffect(() => {
+    if (!playing) return;
+    const iframe = frame.current;
+    const viewport = iframe.parentElement;
+    function fit() {
+      const scale = Math.min(viewport.clientWidth / reelWidth, viewport.clientHeight / height);
+      iframe.style.transform = 'scale(' + scale + ')';
+    }
+    const observer = new ResizeObserver(fit);
+    observer.observe(viewport);
+    fit();
+    return () => observer.disconnect();
+  }, [frame, playing, height]);
+}
+
 export function ResearchMediaPreview({ post }) {
   const media = researchMedia(post);
   const [showEmbed, setShowEmbed] = useState(false);
   const [coverUnavailable, setCoverUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
   const [embedFailed, setEmbedFailed] = useState(false);
-  const [frameHeight, setFrameHeight] = useState(650);
+  const reel = media?.k === 'ig' && media.kind === 'reel';
+  const [frameHeight, setFrameHeight] = useState(reel ? reelWidth * 16 / 9 + 170 : 650);
   const frame = useRef(null);
+  useReelScale(frame, reel && showEmbed, frameHeight);
   const instagram = post.platform === 'Instagram';
   const source = safeUrl(post.url);
   const canEmbed = Boolean(media && (instagram || /^https?:$/.test(location.protocol)));
@@ -92,7 +115,7 @@ export function ResearchMediaPreview({ post }) {
     if (source) window.open(source, '_blank', 'noopener,noreferrer');
   };
 
-  return <div className="r-preview-media">
+  return <div className={'r-preview-media' + (reel ? ' is-reel' : '')}>
     {/* Keep a visible cover available even when a platform restricts embedding. */}
     <div className={'r-media-cover' + (instagram ? ' is-instagram' : '')} hidden={showEmbed}>
       <div className="r-cover-fallback">
@@ -115,10 +138,10 @@ export function ResearchMediaPreview({ post }) {
     {showEmbed && media && <div className={'r-media-embed' + (instagram ? ' is-instagram' : '')}>
       <iframe
         ref={frame}
-        src={instagram ? 'https://www.instagram.com/' + media.kind + '/' + media.code + '/embed/captioned/'
+        src={instagram ? 'https://www.instagram.com/' + media.kind + '/' + media.code + (reel ? '/embed/' : '/embed/captioned/')
           : 'https://www.youtube-nocookie.com/embed/' + media.v + '?rel=0&autoplay=1'}
         title={post.platform + ' preview by ' + post.name}
-        style={instagram ? { height: frameHeight } : undefined}
+        style={instagram ? { height: frameHeight, width: reel ? reelWidth : undefined } : undefined}
         allow="autoplay; encrypted-media; picture-in-picture; clipboard-write; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
